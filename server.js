@@ -200,12 +200,19 @@ app.post('/api/chat', (req, res) => {
   const result = generateResponse(message, context);
   const reply = result.reply || result.message || '';
 
-  // Store user message
+  // Full emotion analysis for the user message
+  const fullEmotion = result.emotionResult || classifyEmotion(message);
+
+  // Store user message (with full analysis)
   session.messages.push({
     role: 'user',
     content: message,
     sentiment: result.sentiment || analyzeSentiment(message).label,
-    emotion: result.emotion || classifyEmotion(message).emotion,
+    sentimentScore: analyzeSentiment(message),
+    emotion: result.emotion || fullEmotion.emotion,
+    emotionConfidence: fullEmotion.confidence,
+    emotionIntensity: fullEmotion.intensity,
+    emotions: fullEmotion.scores,
     timestamp: new Date().toISOString()
   });
 

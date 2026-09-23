@@ -305,10 +305,11 @@ function generateResponse(userMessage, context = {}) {
   // --- 1. Analyze user input ---
   const sentiment = analyzeSentiment(userMessage);
   const emotionResult = classifyEmotion(userMessage);
-  const emotion = emotionResult.emotion; // extract the emotion label string
+  const emotion = emotionResult.emotion;
   const emotionConfidence = emotionResult.confidence;
+  const emotionIntensity = emotionResult.intensity;
   const emphasis = detectEmphasis(userMessage);
-  const analysis = { sentiment, emotion, emphasis, emotionConfidence };
+  const analysis = { sentiment, emotion, emotionResult, emphasis, emotionConfidence, emotionIntensity };
 
   // --- 2. Check crisis risk ---
   const risk = calculateRiskScore(userMessage, history.map(h => h.content || h));

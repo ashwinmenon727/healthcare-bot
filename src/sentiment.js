@@ -1,5 +1,5 @@
 /**
- * MindCare Sentiment Analysis Module
+ * MINDORA Sentiment Analysis Module
  * A lightweight VADER-inspired sentiment analyzer implemented in pure JavaScript.
  *
  * Based on VADER (Valence Aware Dictionary and sEntiment Reasoner):
@@ -9,45 +9,64 @@
  *  - Punctuation and capitalization emphasis
  */
 
-// ---- Emotion lexicon (6-class: joy, sadness, anxiety, anger, hopelessness, neutral) ----
+// ---- Emotion lexicon ----
+// Expanded categories: joy, sadness, anxiety, anger, stress, frustration,
+// loneliness, hope, neutral
 const EMOTION_LEXICON = {
   joy: [
     'happy', 'joy', 'joyful', 'great', 'wonderful', 'amazing', 'excited', 'excitement',
     'awesome', 'fantastic', 'good', 'glad', 'cheerful', 'delighted', 'hopeful',
     'love', 'loved', 'positive', 'better', 'proud', 'accomplished', 'relieved',
-    'grateful', 'thankful', 'confident', 'calm', 'peace', 'smile', 'beautiful',
-    'win', 'won', 'success', 'successful', 'passed', 'aced', 'enjoyed', 'fine',
-    'okay', 'energized', 'motivated', 'progress', 'encouraged'
+    'grateful', 'thankful', 'confident', 'calm', 'peace', 'smile', 'smiled',
+    'beautiful', 'win', 'won', 'success', 'successful', 'passed', 'aced',
+    'enjoyed', 'fine', 'okay', 'energized', 'motivated', 'progress', 'encouraged',
+    'bliss', 'elated', 'radiant', 'thrilled', 'ecstatic', 'jubilant'
   ],
   sadness: [
     'sad', 'sadness', 'upset', 'down', 'crying', 'cry', 'cried', 'depressed',
     'depression', 'depressing', 'unhappy', 'miserable', 'heartbroken', 'heartache',
-    'grief', 'grieving', 'lonely', 'alone', 'isolated', 'hurt', 'hurting', 'pain',
+    'grief', 'grieving', 'lonely', 'alone', 'isolated', 'hurt', 'hurting',
     'unloved', 'abandoned', 'rejected', 'rejection', 'broken', 'sorrow', 'tears',
-    'drained', 'exhausted', 'tired', 'worthless', 'meaningless'
-  ],
-  anger: [
-    'angry', 'anger', 'mad', 'furious', 'frustrated', 'frustration', 'annoyed',
-    'irritated', 'rage', 'hate', 'hated', 'hates', 'irritate', 'ticked', 'pissed',
-    'resent', 'resentful', 'hostile', 'aggressive', 'snapped', 'screaming', 'scream',
-    'unfair', 'injustice', 'cheated', 'betrayed', 'betrayal', 'lied', 'ruthless'
+    'drained', 'exhausted', 'tired', 'worthless', 'meaningless', 'melancholy',
+    'dismal', 'blue', 'dejected', 'despairing'
   ],
   anxiety: [
     'anxious', 'anxiety', 'nervous', 'worried', 'worry', 'fear', 'afraid', 'scared',
     'scary', 'panicking', 'panic', 'overwhelmed', 'overwhelming', 'stress', 'stressed',
     'stressful', 'frightened', 'uneasy', 'apprehensive', 'racing', 'tight', 'restless',
-    'jittery', 'shaky', 'cant_breathe', 'cant_breathe2', 'heart_racing', 'dread',
+    'jittery', 'shaky', 'cant_breathe', 'heart_racing', 'dread',
     'impending', 'edgy', 'tense', 'startled', 'jumped', 'trembling', 'sweating',
-    'nauseous', 'dizzy'
+    'nauseous', 'dizzy', 'freaked', 'spooked', 'unsettled', 'panicked'
   ],
-  hopelessness: [
-    'hopeless', 'worthless', 'giving_up', 'give_up', 'no_point', 'pointless', 'never',
-    'will_never', 'always_be_like_this', 'always_like_this', 'cant_take_it',
-    'cannot_take_it', 'burden', 'no_escape', 'stuck', 'trapped', 'no_future',
-    'nothing_matters', 'everything_wrong', 'ruined', 'doomed', 'despair', 'desperate',
-    'defeated', 'helpless', 'useless', 'fail', 'failure', 'failed', 'loser',
-    'hate_myself', 'cant_do_anything', 'nobody_cares'
-  ]
+  anger: [
+    'angry', 'anger', 'mad', 'furious', 'frustrated', 'frustration', 'annoyed',
+    'irritated', 'rage', 'hate', 'hated', 'hates', 'irritate', 'pissed',
+    'resent', 'resentful', 'hostile', 'aggressive', 'snapped', 'screaming', 'scream',
+    'unfair', 'injustice', 'cheated', 'betrayed', 'betrayal', 'lied', 'ruthless',
+    'livid', 'seething', 'outraged', 'fuming', 'enraged', 'irate'
+  ],
+  stress: [
+    'stress', 'stressed', 'stressful', 'overwhelmed', 'overwhelming', 'burned_out',
+    'burnout', 'exhausted', 'drained', ' overloaded', ' overloaded', 'pressure',
+    'swamped', 'stretched thin', 'drowning', 'cant cope', 'cannot cope',
+    'breakdown', 'crisis-level', 'freaking out', 'falling apart', 'unraveling'
+  ],
+  frustration: [
+    'frustrated', 'frustration', 'annoyed', 'irritated', 'irritate', 'annoyance',
+    'fed up', 'had enough', 'tired of', 'so done', 'cant deal', 'cannot deal',
+    'thrown off', 'off balance', 'stuck', 'blocked', 'going in circles'
+  ],
+  loneliness: [
+    'lonely', 'alone', 'isolated', 'isolation', 'disconnected', 'disconnection',
+    'no one', 'nobody', 'nobody understands', 'never understood', 'invisible',
+    'on my own', 'by myself', 'missing them', 'missing people', 'craving connection'
+  ],
+  hope: [
+    'hopeful', 'hope', 'looking forward', 'excited for', 'can\'t wait', 'cant wait',
+    'optimistic', 'optimism', 'anticipation', 'bright future', 'better days',
+    'recovering', 'improving', 'progress', 'healing', 'growing', 'getting better'
+  ],
+  neutral: []
 };
 
 /**
@@ -65,7 +84,7 @@ const SENTIMENT_LEXICON = {
   peaceful: 1.9, gratitude: 1.9, grateful: 2.0, thankful: 1.9, celebrate: 2.4,
   win: 1.8, won: 2.0, progress: 1.6, improved: 1.8, improve: 1.6, success: 2.3,
   successful: 2.5, accomplishment: 2.4, achieved: 2.3, smiled: 1.9, laughing: 2.2,
-  laugh: 2.0, laughed: 2.0, excited: 2.4,
+  laugh: 2.0, laughed: 2.0, excited: 2.4, elated: 3.0, thrilled: 2.9,
 
   // Negative words
   bad: -2.5, terrible: -3.4, awful: -3.0, horrible: -3.3, sad: -2.5, unhappy: -2.5,
@@ -84,26 +103,27 @@ const SENTIMENT_LEXICON = {
   embarrassed: -2.0, guilty: -2.1, nightmare: -2.8, panicking: -2.7, panic: -2.6,
   dread: -2.6, tension: -2.0, tense: -2.0, uneasy: -2.0, unsettled: -2.2,
   kill: -3.4, kill_myself: -4.0, killed: -3.2, killing: -3.3, die: -3.2, died: -3.2,
-  dies: -3.1, suicide: -3.5, suicidal: -3.6, self_harm: -3.4, self_harm2: -3.4,
+  dies: -3.1, suicide: -3.5, suicidal: -3.6, self_harm: -3.4, overdose: -3.3,
   suffocating: -3.3, abuse: -2.9, abused: -2.9, abuser: -3.0, violence: -2.8,
-  violent: -2.9, cut: -2.4, cutting: -2.6, overdose: -3.3, ending: -2.2,
-  worthless: -3.4, pointless: -3.0, hurt: -2.9, hurting: -2.9, harm: -2.7, harmed: -2.8,
-  end: -1.5, numb: -2.0, nightmare: -2.8, binged: -2.0, overeating: -1.8,
+  violent: -2.9, cut: -2.4, cutting: -2.6,
+  useless: -2.8, pointless: -3.0, hurt: -2.9, harmed: -2.8, harm: -2.7,
 
   // Neutral
   okay: 0.4, fine: 0.4, normal: 0.2, average: 0.1
 };
 
 /** Negation words that flip sentiment */
-const NEGATIONS = ['not', 'never', 'no', 'nothing', 'rarely', 'barely', 'hardly', "don't", "doesn't", "didn't", 'cannot', "can't", "won't", "isn't", "aren't", "wasn't", "weren't"];
+const NEGATIONS = ['not', 'never', 'no', 'nothing', 'rarely', 'barely', 'hardly',
+  "don't", "doesn't", "didn't", 'cannot', "can't", "won't", "isn't", "aren't",
+  "wasn't", "weren't", "wouldn't", "couldn't", "shouldn't"];
 
 /** Intensity boosters */
 const BOOSTERS = {
   very: 1.3, really: 1.3, so: 1.2, extremely: 1.5, incredibly: 1.5, absolutely: 1.5,
   completely: 1.4, totally: 1.4, utterly: 1.5, super: 1.3, quite: 1.2, such: 1.2,
-  seriously: 1.3, deeply: 1.4, truly: 1.4, highly: 1.4, bit: 0.8, slightly: 0.7,
-  somewhat: 0.8, kind: 0.8, kinda: 0.8, pretty: 1.1, much: 1.1, way: 1.2,
-  'a little': 0.9, 'a lot': 1.2
+  seriously: 1.3, deeply: 1.4, truly: 1.4, highly: 1.4,
+  bit: 0.8, slightly: 0.7, somewhat: 0.8, kinda: 0.8, kind: 0.8,
+  pretty: 1.1, much: 1.1, way: 1.2
 };
 
 /**
@@ -126,19 +146,21 @@ function analyzeSentiment(text) {
   for (let i = 0; i < words.length; i++) {
     let word = words[i];
     let score = SENTIMENT_LEXICON[word];
+
     if (score === undefined) {
-      // Try to trim trailing s (e.g. "fears" -> "fear")
+      // Try trimming trailing 's' (e.g. "fears" -> "fear")
       const trimmed = word.endsWith('s') ? word.slice(0, -1) : null;
       if (trimmed && SENTIMENT_LEXICON[trimmed] !== undefined) {
         score = SENTIMENT_LEXICON[trimmed];
       }
     }
+
     if (score === undefined) {
       neuCount++;
       continue;
     }
 
-    // Negation handling (previous word flips the valence)
+    // Negation handling
     if (i > 0 && NEGATIONS.includes(words[i - 1])) {
       score = -score * 0.6;
     }
@@ -157,7 +179,7 @@ function analyzeSentiment(text) {
     else neuCount++;
   }
 
-  // Normalize to -1..1 using VADER-style normalization
+  // VADER-style normalization
   const normalized = compound / Math.sqrt(compound * compound + 15);
 
   const total = posCount + negCount + neuCount || 1;
@@ -165,14 +187,21 @@ function analyzeSentiment(text) {
   const negative = negCount / total;
   const neutral = neuCount / total;
 
-  const label = normalized >= 0.05 ? 'positive' : normalized <= -0.05 ? 'negative' : 'neutral';
+  const label = normalized >= 0.05 ? 'positive'
+    : normalized <= -0.05 ? 'negative'
+    : 'neutral';
 
-  return { compound: Number(normalized.toFixed(4)), positive, negative, neutral, label };
+  return {
+    compound: Number(normalized.toFixed(4)),
+    positive,
+    negative,
+    neutral,
+    label
+  };
 }
 
 /**
  * Normalizes text for emotion keyword matching.
- * Converts phrases like "can't breathe" and "give up" into matchable tokens.
  */
 function normalizeForEmotion(text) {
   return text
@@ -195,45 +224,76 @@ function normalizeForEmotion(text) {
     .replace(/always like this/g, 'always_like_this')
     .replace(/always be like this/g, 'always_be_like_this')
     .replace(/will never/g, 'never')
+    .replace(/overwhelmed/g, 'overwhelmed')
+    .replace(/stressed out/g, 'stressed')
+    .replace(/fed up/g, 'fed_up')
+    .replace(/so done/g, 'so_done')
     .replace(/'/g, '');
 }
 
+/** Multi-word phrase patterns mapped to underscored tokens */
+const PHRASE_PATTERNS = {
+  'cant_breathe': ['cant_breathe'],
+  'cant_take_it': ['cant_take_it'],
+  'heart_racing': ['heart_racing'],
+  'give_up': ['give_up'],
+  'hate_myself': ['hate_myself'],
+  'cant_do_anything': ['cant_do_anything'],
+  'nobody_cares': ['nobody_cares'],
+  'no_escape': ['no_escape'],
+  'no_future': ['no_future'],
+  'nothing_matters': ['nothing_matters'],
+  'everything_wrong': ['everything_wrong'],
+  'always_like_this': ['always_like_this'],
+  'always_be_like_this': ['always_be_like_this'],
+  'stressed': ['stressed', 'stressful'],
+  'overwhelmed': ['overwhelmed', 'overwhelming'],
+  'burnt_out': ['burned_out', 'burnout'],
+  'fed_up': ['fed_up', 'so_done'],
+  'on_my_own': ['on_my_own', 'by_myself'],
+  'no_one': ['no_one', 'nobody']
+};
+
 /**
- * Classifies text into 6 emotion categories.
+ * Classifies text into 9 emotion categories with confidence and intensity.
  * @param {string} text
- * @returns {{emotion: string, confidence: number, scores: Object}}
+ * @returns {{emotion: string, confidence: number, intensity: string, scores: Object}}
  */
 function classifyEmotion(text) {
-  const neutralScores = { joy: 0, sadness: 0, anxiety: 0, anger: 0, hopelessness: 0, neutral: 1 };
+  const neutralScores = {
+    joy: 0, sadness: 0, anxiety: 0, anger: 0, stress: 0,
+    frustration: 0, loneliness: 0, hope: 0, neutral: 1
+  };
   if (!text || !text.trim()) {
-    return { emotion: 'neutral', confidence: 0, scores: neutralScores };
+    return { emotion: 'neutral', confidence: 0.5, intensity: 'low', scores: neutralScores };
   }
 
   const normalized = normalizeForEmotion(text);
-  const lowered = normalized;
-  const wordList = lowered.split(/\s+/).filter(Boolean);
+  const wordList = normalized.split(/\s+/).filter(Boolean);
   const wordSet = new Set(wordList);
-  const scores = { joy: 0, sadness: 0, anxiety: 0, anger: 0, hopelessness: 0, neutral: 0 };
+  const scores = {
+    joy: 0, sadness: 0, anxiety: 0, anger: 0, stress: 0,
+    frustration: 0, loneliness: 0, hope: 0, neutral: 0
+  };
 
   for (const [emotion, keywords] of Object.entries(EMOTION_LEXICON)) {
+    if (emotion === 'neutral') continue;
+
     for (const kw of keywords) {
-      // Multi-word keywords (underscored phrases like cant_breathe)
       if (kw.includes('_')) {
-        if (lowered.includes(kw)) {
+        if (normalized.includes(kw)) {
           scores[emotion] += 1;
           break;
         }
         continue;
       }
 
-      // Single-word: boundary matching to avoid substring false positives
-      // (e.g. "present" contains "resent" which is an anger keyword)
       if (wordSet.has(kw)) {
         scores[emotion] += 1;
         break;
       }
 
-      // Loose stem/plural matching (e.g. "happies" -> "happy", "worried" -> "worry")
+      // Stem/plural matching
       const stemMatch = wordList.some(w =>
         w.length > kw.length + 2 &&
         w.startsWith(kw) &&
@@ -246,13 +306,33 @@ function classifyEmotion(text) {
     }
   }
 
+  // Phrase-level patterns (multi-word)
+  const phraseMatches = {};
+  for (const [phrase, aliases] of Object.entries(PHRASE_PATTERNS)) {
+    for (const alias of aliases) {
+      if (normalized.includes(alias)) {
+        phraseMatches[phrase] = true;
+        break;
+      }
+    }
+  }
+  // Boost emotions based on phrase matches
+  if (phraseMatches.stressed) scores.stress += 2;
+  if (phraseMatches.overwhelmed) scores.stress += 2;
+  if (phraseMatches.fed_up) scores.frustration += 2;
+  if (phraseMatches.burnt_out) scores.stress += 2;
+  if (phraseMatches.on_my_own || phraseMatches.no_one) scores.loneliness += 2;
+
   // Fallback based on sentiment if no keyword matched
   const sentiment = analyzeSentiment(text);
-  if (Object.values(scores).every(s => s === 0)) {
+  const totalKeywords = Object.values(scores).reduce((a, b) => a + b, 0);
+  if (totalKeywords === 0) {
     if (sentiment.label === 'negative') {
       scores.sadness = 1;
     } else if (sentiment.label === 'positive') {
       scores.joy = 1;
+    } else {
+      scores.neutral = 1;
     }
   }
 
@@ -270,11 +350,21 @@ function classifyEmotion(text) {
 
   const confidence = total > 0 ? max / total : 0.5;
 
-  return { emotion, confidence, scores };
+  // Determine intensity based on score magnitude
+  let intensity;
+  if (max >= 3) {
+    intensity = 'high';
+  } else if (max >= 2) {
+    intensity = 'moderate';
+  } else {
+    intensity = 'low';
+  }
+
+  return { emotion, confidence: Number(confidence.toFixed(2)), intensity, scores };
 }
 
 /**
- * Tone enhancement: detect emphasis (exclamation marks, ALL CAPS)
+ * Detects emphasis (exclamation marks, ALL CAPS).
  * @param {string} text
  */
 function detectEmphasis(text) {
@@ -283,4 +373,11 @@ function detectEmphasis(text) {
   return { hasExclamation, hasCaps, intensity: (hasExclamation ? 0.15 : 0) + (hasCaps ? 0.1 : 0) };
 }
 
-module.exports = { analyzeSentiment, classifyEmotion, detectEmphasis, SENTIMENT_LEXICON, EMOTION_LEXICON };
+module.exports = {
+  analyzeSentiment,
+  classifyEmotion,
+  detectEmphasis,
+  SENTIMENT_LEXICON,
+  EMOTION_LEXICON,
+  PHRASE_PATTERNS
+};
