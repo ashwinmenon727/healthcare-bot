@@ -67,6 +67,10 @@ function handleGeneralConversation(text, context = {}) {
 What would be most helpful for you right now?`;
   }
 
+  if (/\b(i )?(need|want) help\b|\bhelp\b/.test(lowered)) {
+    return `I'm here with you. Take a breath for a second. What are you feeling right now, and what do you need help with first?`;
+  }
+
   // Feeling check-in
   if (/i('m| am) (fine|okay|ok|good|better|alright|doing (well|alright|okay))/i.test(lowered)) {
     return `I'm glad to hear that${name}. 💙 Even "okay" is worth honoring. Is there anything you want to build on, or maybe talk about before it passes?`;
@@ -262,7 +266,7 @@ const DISTORTION_PATTERNS = [
   {
     id: 'filtering',
     label: 'mental filtering',
-    pattern: /\b(i('| m| am)? (can't|cannot).*|nothing (works|helps)|everything is bad)\b/i,
+    pattern: /\b(i('| m| am)? (can't|cannot) (cope|deal|do this|do anything|handle this)|nothing (works|helps)|everything is bad)\b/i,
     response: (name) => `Sometimes when we're struggling, we filter out everything that's gone okay and only see the hard parts. What's one thing—no matter how small—that went right or you handled okay today${name}?`
   }
 ];
@@ -284,6 +288,119 @@ function buildCBTResponse(userText, context = {}) {
   const name = context.userName ? ` ${context.userName}` : '';
   const d = distortions[0];
   return d.response(name);
+}
+
+function buildSubstanceUseResponse(userText, context = {}) {
+  const lowered = userText.toLowerCase();
+  const history = Array.isArray(context.conversationHistory) ? context.conversationHistory : [];
+  const recentText = history.slice(-4).join(' ').toLowerCase();
+  const substancePattern = /\b(addict(ed|ion)?|adict(ed|ion|oion)?|adictoion|alcoh?ol|alchol|drinking|drink|drunk|weed|cannabis|marijuana|marj?ijuana|smoke|smoking|craving|crave|high|relapse)\b/;
+  const hasSubstanceContext = substancePattern.test(lowered) || substancePattern.test(recentText);
+
+  if (!hasSubstanceContext) {
+    return null;
+  }
+
+  const name = context.userName ? ` ${context.userName}` : '';
+  const substance = /\b(weed|cannabis|marijuana|marj?ijuana|smoke|smoking|high)\b/.test(lowered)
+    ? 'marijuana'
+    : /\b(alcoh?ol|alchol|drinking|drink|drunk)\b/.test(lowered)
+    ? 'alcohol'
+    : /\b(weed|cannabis|marijuana|marj?ijuana|smoke|smoking|high)\b/.test(recentText)
+    ? 'marijuana'
+    : /\b(alcoh?ol|alchol|drinking|drink|drunk)\b/.test(recentText)
+    ? 'alcohol'
+    : 'substance use';
+
+  if (/\b(craving|crave|urge)\b/.test(lowered) && substance === 'substance use') {
+    return `That craving sounds intense${name}. I'm here with you. Where do you feel it most right now: in your body, your thoughts, or your emotions? And from 1 to 10, how strong is the urge?`;
+  }
+
+  if (/\b(money|monry|cash|buy|pay|afford|score|get it|make)\b/.test(lowered)) {
+    return `That sounds like the urge for ${substance} is getting pretty loud${name}, especially if your mind is already working on how to get it. Let's slow the next step down: can you wait 20 minutes before acting on the urge, move away from anything that makes using easier, and tell me what triggered the craving?`;
+  }
+
+  if (/\b(need|want|like|feel like|cant stop|can't stop|again|more|it)\b/.test(lowered) && history.length > 0) {
+    return `I hear that the pull toward ${substance} feels strong right now${name}. Before doing anything, try one small delay: put 20 minutes between you and using, drink water, and move to a different place if you can. What is the craving promising you right now: relief, sleep, escape, confidence, or something else?`;
+  }
+
+  return `Thank you for telling me about the ${substance}${name}. That can be a lot to carry alone. What does it feel like for you right now: anxious, restless, ashamed, numb, desperate, or something else?`;
+}
+
+const TOPIC_RESPONSES = [
+  {
+    topic: 'relationship',
+    pattern: /\b(friend|friends|partner|boyfriend|girlfriend|crush|relationship|breakup|break up|love|argu(e|ed|ing)|fight|ignored|ghosted)\b/,
+    reply: (name) => `That sounds like it is touching something important in your relationships${name}. What happened, and what part is hurting most right now?`
+  },
+  {
+    topic: 'family',
+    pattern: /\b(parent|parents|mom|mother|dad|father|family|sibling|brother|sister|home)\b/,
+    reply: (name) => `Family stress can feel especially hard because it is so close to home${name}. What is the main thing you wish they understood?`
+  },
+  {
+    topic: 'study',
+    pattern: /\b(exam|test|study|studying|college|school|class|assignment|marks|grade|presentation|deadline)\b/,
+    reply: (name) => `That sounds like academic pressure is weighing on you${name}. What is the next smallest task: opening the material, making a list, studying one topic, or asking someone for help?`
+  },
+  {
+    topic: 'work',
+    pattern: /\b(job|work|boss|manager|coworker|office|shift|interview|career|salary)\b/,
+    reply: (name) => `Work stress can take over your whole day${name}. Is this mostly about workload, people, money, or feeling stuck?`
+  },
+  {
+    topic: 'sleep',
+    pattern: /\b(sleep|insomnia|tired|exhausted|nightmare|awake|rest)\b/,
+    reply: (name) => `Sleep trouble can make everything feel heavier${name}. Has this been happening for a few nights, or is tonight especially difficult?`
+  },
+  {
+    topic: 'money',
+    pattern: /\b(money|cash|debt|loan|rent|bill|bills|pay|poor|broke|financial)\b/,
+    reply: (name) => `Money stress can feel urgent and trapping${name}. What is the immediate pressure: a bill, debt, food, rent, or something else?`
+  },
+  {
+    topic: 'loneliness',
+    pattern: /\b(lonely|alone|isolated|no one|nobody|left out|miss someone|missing someone)\b/,
+    reply: (name) => `Feeling alone like that can really ache${name}. Do you want to talk about who you are missing, or what kind of connection you need most right now?`
+  },
+  {
+    topic: 'body',
+    pattern: /\b(sick|pain|headache|stomach|body|health|doctor|medicine|ill|fever)\b/,
+    reply: (name) => `That sounds physically uncomfortable${name}. I can support you emotionally, but if symptoms are strong, new, or worrying, it is worth checking with a medical professional. What are you feeling in your body right now?`
+  }
+];
+
+function buildTopicResponse(userText, context = {}) {
+  const lowered = userText.toLowerCase();
+  const name = context.userName ? ` ${context.userName}` : '';
+  const match = TOPIC_RESPONSES.find(t => t.pattern.test(lowered));
+
+  if (!match) return null;
+
+  return {
+    topic: match.topic,
+    reply: match.reply(name)
+  };
+}
+
+function buildFallbackResponse(userText, analysis, context = {}) {
+  const words = userText.toLowerCase().match(/[a-z']+/g) || [];
+  const topicWords = words.filter(w =>
+    w.length > 3 &&
+    !['this', 'that', 'with', 'have', 'feel', 'feeling', 'need', 'want', 'what', 'when', 'where', 'about', 'because'].includes(w)
+  );
+  const focus = topicWords.slice(0, 3).join(', ');
+  const name = context.userName ? ` ${context.userName}` : '';
+
+  if (analysis.sentiment.label === 'negative') {
+    return `I'm sorry this is weighing on you${name}. ${focus ? `When you say "${focus}", what feels hardest about it right now?` : 'What feels hardest about it right now?'}`;
+  }
+
+  if (analysis.sentiment.label === 'positive') {
+    return `I'm glad you shared that${name}. ${focus ? `What about "${focus}" feels most good or meaningful?` : 'What feels most good or meaningful about it?'}`;
+  }
+
+  return `I hear you${name}. ${focus ? `Tell me a bit more about "${focus}" so I can respond to that properly.` : 'Tell me a bit more so I can respond to the specific thing you mean.'}`;
 }
 
 /** =====================================================
@@ -368,10 +485,48 @@ function generateResponse(userMessage, context = {}) {
     };
   }
 
-  // --- 7. Emotion-specific empathetic response ---
+  // --- 7. Substance-use support ---
+  const substanceReply = buildSubstanceUseResponse(userMessage, context);
+  if (substanceReply) {
+    return {
+      reply: substanceReply,
+      sentiment: sentiment.label,
+      emotion,
+      risk,
+      topic: 'substance-use'
+    };
+  }
+
+  // --- 8. Strong emotion support ---
+  if (emotion === 'anxiety') {
+    return {
+      reply: buildEmotionResponse(userMessage, analysis, context),
+      sentiment: sentiment.label,
+      emotion,
+      risk
+    };
+  }
+
+  // --- 9. Topic-specific support ---
+  const topicReply = buildTopicResponse(userMessage, context);
+  if (topicReply) {
+    return {
+      reply: topicReply.reply,
+      sentiment: sentiment.label,
+      emotion,
+      risk,
+      topic: topicReply.topic
+    };
+  }
+
+  // --- 10. Emotion-specific empathetic response ---
   const emotionReply = buildEmotionResponse(userMessage, analysis, context);
+  const reply = emotion === 'neutral' && sentiment.label === 'neutral'
+    ? buildFallbackResponse(userMessage, analysis, context)
+    : emotionReply;
+
   return {
-    reply: emotionReply,
+    reply,
     sentiment: sentiment.label,
     emotion,
     risk

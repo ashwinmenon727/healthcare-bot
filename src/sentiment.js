@@ -45,6 +45,11 @@ const EMOTION_LEXICON = {
     'unfair', 'injustice', 'cheated', 'betrayed', 'betrayal', 'lied', 'ruthless',
     'livid', 'seething', 'outraged', 'fuming', 'enraged', 'irate'
   ],
+  hopelessness: [
+    'hopeless', 'pointless', 'worthless', 'meaningless', 'trapped', 'doomed',
+    'despair', 'nothing_matters', 'no_future', 'no_escape', 'give_up',
+    'always_like_this', 'always_be_like_this', 'cant_take_it'
+  ],
   stress: [
     'stress', 'stressed', 'stressful', 'overwhelmed', 'overwhelming', 'burned_out',
     'burnout', 'exhausted', 'drained', ' overloaded', ' overloaded', 'pressure',
@@ -261,7 +266,7 @@ const PHRASE_PATTERNS = {
  */
 function classifyEmotion(text) {
   const neutralScores = {
-    joy: 0, sadness: 0, anxiety: 0, anger: 0, stress: 0,
+    joy: 0, sadness: 0, anxiety: 0, anger: 0, hopelessness: 0, stress: 0,
     frustration: 0, loneliness: 0, hope: 0, neutral: 1
   };
   if (!text || !text.trim()) {
@@ -272,7 +277,7 @@ function classifyEmotion(text) {
   const wordList = normalized.split(/\s+/).filter(Boolean);
   const wordSet = new Set(wordList);
   const scores = {
-    joy: 0, sadness: 0, anxiety: 0, anger: 0, stress: 0,
+    joy: 0, sadness: 0, anxiety: 0, anger: 0, hopelessness: 0, stress: 0,
     frustration: 0, loneliness: 0, hope: 0, neutral: 0
   };
 

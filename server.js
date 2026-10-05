@@ -7,8 +7,11 @@ const express = require('express');
 const path = require('path');
 const { generateResponse } = require('./src/engine');
 const { analyzeSentiment, classifyEmotion, detectEmphasis } = require('./src/sentiment');
+const { detectEmotions } = require('./src/analysis/emotion');
 const { calculateRiskScore, crisisResources } = require('./src/crisis');
+const { handleTurn } = require('./src/conversation/conversationService');
 const auth = require('./src/auth');
+const logger = require('./src/observability/logger');
 
 const app = express();
 const PORT = process.env.PORT || 3000;
@@ -179,8 +182,8 @@ app.delete('/api/user/account', requireAuth, (req, res) => {
  * Body: { message: string, sessionId?: string, userName?: string }
  * Returns: { reply, sentiment, emotion, crisis, risk, sessionId }
  */
-app.post('/api/chat', (req, res) => {
-  const { message, sessionId, userName } = req.body;
+app.post('/api/chat', async (req, res, next) => {
+  const { message, sessionId, userName, region } = req.body;
 
   if (!message || !message.trim()) {
     return res.status(400).json({ error: 'Message is required' });
@@ -190,37 +193,50 @@ app.post('/api/chat', (req, res) => {
   const session = getSession(sid);
   if (userName) session.user = { ...session.user, name: userName };
 
-  // Build context for response engine
-  const context = {
-    userName: userName || session.user?.name || '',
-    conversationHistory: session.messages.filter(m => m.role === 'user').map(m => m.content)
-  };
+  /**
+   * The conversation pipeline owns crisis screening, planning, generation and
+   * response validation. This handler used to call the legacy engine directly,
+   * which meant every safety control built in `src/` was unreachable from the
+   * product — the deterministic crisis pathway, the method refusal, the medical
+   * boundaries and the response validator only ran in tests.
+   */
+  const turn = await handleTurn({
+    message,
+    sessionId: sid,
+    displayName: userName || (session.user && session.user.name) || '',
+    region,
+    // Prior replies are handed in explicitly so the repetition check has the
+    // full text of what was already sent, not only the stored fingerprints.
+    priorReplies: session.messages.filter((m) => m.role === 'bot').map((m) => m.content)
+  });
 
-  // Generate response
-  const result = generateResponse(message, context);
-  const reply = result.reply || result.message || '';
+  if (!turn.ok) {
+    // Invalid input is a client error; anything else is a server fault.
+    if (turn.code === 'invalid_input') {
+      return res.status(400).json({ error: turn.reason, code: turn.code, sessionId: sid });
+    }
+    logger.error('chat.turn_failed', { code: turn.code, reason: turn.reason });
+    return res.status(500).json({ error: 'Unable to process that message', code: turn.code, sessionId: sid });
+  }
 
-  // Full emotion analysis for the user message
-  const fullEmotion = result.emotionResult || classifyEmotion(message);
-
-  // Store user message (with full analysis)
+  // Store user message with the analysis the pipeline actually produced.
+  const emotion = detectEmotions(message);
   session.messages.push({
     role: 'user',
     content: message,
-    sentiment: result.sentiment || analyzeSentiment(message).label,
-    sentimentScore: analyzeSentiment(message),
-    emotion: result.emotion || fullEmotion.emotion,
-    emotionConfidence: fullEmotion.confidence,
-    emotionIntensity: fullEmotion.intensity,
-    emotions: fullEmotion.scores,
+    sentiment: analyzeSentiment(message).label,
+    emotion: turn.analysis.primaryEmotion,
+    emotionConfidence: turn.analysis.emotionConfidence,
+    emotionIntensity: turn.analysis.emotionIntensity,
+    emotions: emotion.scores,
+    risk: turn.risk.level,
     timestamp: new Date().toISOString()
   });
 
-  // Store bot reply
   session.messages.push({
     role: 'bot',
-    content: reply,
-    sentiment: analyzeSentiment(reply).label,
+    content: turn.reply,
+    pathway: turn.pathway,
     timestamp: new Date().toISOString()
   });
 
@@ -235,13 +251,19 @@ app.post('/api/chat', (req, res) => {
   }
 
   res.json({
-    reply,
-    sentiment: result.sentiment,
-    emotion: result.emotion,
-    crisis: result.crisis || null,
-    risk: result.risk || { score: 0, level: 'low' },
-    technique: result.technique || null,
-    tool: result.tool || null,
+    reply: turn.reply,
+    sentiment: analyzeSentiment(message).label,
+    emotion: turn.analysis.primaryEmotion,
+    distressLevel: turn.analysis.distressLevel,
+    // `crisis` carries the region directory on a crisis turn and null otherwise,
+    // which is the shape the frontend already reads.
+    crisis: turn.resources,
+    resources: turn.resources,
+    risk: { level: turn.risk.level, score: turn.risk.score, reason: turn.risk.reason },
+    technique: turn.technique || null,
+    tool: turn.technique || null,
+    pathway: turn.pathway,
+    generator: turn.generator,
     sessionId: sid
   });
 });
