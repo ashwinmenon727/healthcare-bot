@@ -13,25 +13,74 @@
 
 const results = { passed: 0, failed: 0, failures: [] };
 let currentSuite = '';
+/** Settling tests, so `report` can await the async ones before counting. */
+const pending = [];
+
+/**
+ * Chains suites so they run one after another rather than concurrently.
+ *
+ * This is not a performance choice. HTTP tests that share a server also share
+ * its state: two suites registering accounts, deleting them or sweeping retained
+ * rows at the same time interfere with each other, and a failure then reports the
+ * wrong cause. Serialising them keeps each assertion about the thing it names.
+ */
+let suiteChain = Promise.resolve();
 
 function suite(name, fn) {
-  currentSuite = name;
-  console.log(`\n=== ${name} ===`);
-  fn();
-  currentSuite = '';
+  const run = () => {
+    currentSuite = name;
+    console.log(`\n=== ${name} ===`);
+    const outcome = fn();
+    currentSuite = '';
+    return outcome;
+  };
+  const settled = suiteChain.then(run, run);
+  // Absorb the outcome either way: a crashed suite must not poison the chain.
+  suiteChain = settled.then(
+    () => undefined,
+    () => undefined
+  );
+  return settled;
+}
+
+function record(name, suite_, err) {
+  results.failed += 1;
+  results.failures.push({ suite: suite_, name, message: err && err.message });
+  console.log(`  FAIL  ${name}`);
+  console.log(`        ${err && err.message}`);
 }
 
 function test(name, fn) {
+  const suiteAtCall = currentSuite;
+  let outcome;
   try {
-    fn();
-    results.passed += 1;
-    console.log(`  PASS  ${name}`);
+    outcome = fn();
   } catch (err) {
-    results.failed += 1;
-    results.failures.push({ suite: currentSuite, name, message: err.message });
-    console.log(`  FAIL  ${name}`);
-    console.log(`        ${err.message}`);
+    record(name, suiteAtCall, err);
+    return undefined;
   }
+
+  /**
+   * An async test returns a promise. It is awaited before it is counted: the
+   * previous version discarded the promise, so a rejected async assertion was
+   * reported as a pass. Suites stay synchronous in shape and `report` does the
+   * waiting, which keeps every existing suite working unchanged.
+   */
+  if (outcome && typeof outcome.then === 'function') {
+    const settled = outcome.then(
+      () => {
+        results.passed += 1;
+        console.log(`  PASS  ${name}`);
+      },
+      (err) => record(name, suiteAtCall, err)
+    );
+    pending.push(settled);
+    return settled;
+  }
+
+  results.passed += 1;
+  console.log(`  PASS  ${name}`);
+  return undefined;
 }
 
 function fail(message) {
@@ -109,7 +158,11 @@ const assert = {
   }
 };
 
-function report(label) {
+async function report(label) {
+  // Suites are queued, so the tests that exist at the time `report` is called are
+  // not necessarily all of them. Drain the queue first, then the async tests.
+  await suiteChain;
+  await Promise.all(pending);
   console.log(`\n${'-'.repeat(60)}`);
   if (results.failed === 0) {
     console.log(`${label}: ${results.passed} passed, 0 failed`);
@@ -124,6 +177,56 @@ function reset() {
   results.passed = 0;
   results.failed = 0;
   results.failures = [];
+  pending.length = 0;
+  suiteChain = Promise.resolve();
 }
 
-module.exports = { suite, test, assert, report, reset, results };
+/** Asserts that a request was refused, which is the property most of these tests check. */
+async function request(baseUrl, method, path, { body, headers = {}, token, cookie } = {}) {
+  const finalHeaders = Object.assign({}, headers);
+  if (body !== undefined && !finalHeaders['content-type']) {
+    finalHeaders['content-type'] = 'application/json';
+  }
+  if (token) finalHeaders.authorization = `Bearer ${token}`;
+  if (cookie) finalHeaders.cookie = cookie;
+
+  const response = await fetch(`${baseUrl}${path}`, {
+    method,
+    headers: finalHeaders,
+    body: body === undefined ? undefined : typeof body === 'string' ? body : JSON.stringify(body)
+  });
+
+  const text = await response.text();
+  let json = null;
+  try {
+    json = text ? JSON.parse(text) : null;
+  } catch (_) {
+    json = null;
+  }
+  return {
+    status: response.status,
+    headers: response.headers,
+    body: json,
+    text,
+    /** Cookie pairs set on this response, for asserting on attributes. */
+    setCookies: typeof response.headers.getSetCookie === 'function' ? response.headers.getSetCookie() : []
+  };
+}
+
+/** Minimal request client bound to a running server. */
+function client(baseUrl) {
+  return {
+    baseUrl,
+    get: (path, options) => request(baseUrl, 'GET', path, options),
+    post: (path, body, options) => request(baseUrl, 'POST', path, { body, ...options }),
+    put: (path, body, options) => request(baseUrl, 'PUT', path, { body, ...options }),
+    /**
+     * `del(path, options)` — a bodyless delete, which is the only shape any
+     * endpoint here takes. Credentials go in `options`, never as a second body
+     * argument, so a cookie can never be silently read as a request body.
+     */
+    del: (path, options) => request(baseUrl, 'DELETE', path, options)
+  };
+}
+
+module.exports = { suite, test, assert, report, reset, results, request, client };

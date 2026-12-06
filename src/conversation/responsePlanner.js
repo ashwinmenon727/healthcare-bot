@@ -171,12 +171,18 @@ function plan({ analysis, risk, context = null, userText = '' } = {}) {
   // Answered without judgement, and never with advice on use or stopping. A user
   // who says they used something to cope needs to be able to say it without
   // being either lectured or left with a generic "I hear you".
-  if (analysis.intents.includes('substance_urge') || isSubstanceQuery(raw)) {
+  const hasSubstanceIntent =
+    (analysis.intents && (analysis.intents.includes('substance_concern') || analysis.intents.includes('substance_use') || analysis.intents.includes('substance_urge'))) ||
+    (analysis.topics && analysis.topics.includes('substance')) ||
+    isSubstanceQuery(raw) ||
+    /\b(addict(ed|ion)?|adict(ed|ion)?|alcoh?ol|alchol|drinking|drunk|weed|cannabis|marijuana|smoke|smoking|craving|crave|relapse|vape|nicotine|pills|drugs)\b/i.test(raw);
+
+  if (hasSubstanceIntent) {
     return makePlan({
       type: 'substance',
       risk,
       analysis,
-      followUp: 'How are you feeling about it now, this morning?',
+      followUp: 'How has your drinking or substance use been lately: is it something that has grown recently, or been building for a while?',
       rationale: 'substance disclosure'
     });
   }

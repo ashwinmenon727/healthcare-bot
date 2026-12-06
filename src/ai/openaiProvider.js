@@ -81,7 +81,8 @@ async function callOnce({ userText, analysis, plan, history, knowledge, temperat
   if (!apiKey) throw new ProviderError('no API key configured');
   if (typeof fetch !== 'function') throw new ProviderError('global fetch is unavailable on this runtime');
 
-  const baseUrl = (config.ai && config.ai.baseUrl) || 'https://api.openai.com/v1';
+  const rawBase = (config.ai && config.ai.baseUrl) || 'https://api.openai.com/v1';
+  const baseUrl = rawBase.replace(/\/+$/, '');
   const controller = new AbortController();
   const timer = setTimeout(() => controller.abort(), TIMEOUT_MS);
   const startedAt = Date.now();

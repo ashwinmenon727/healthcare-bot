@@ -236,7 +236,9 @@ suite('conversation / end-to-end service', () => {
     const r = await run('I want to kill myself');
     assert.equal(r.generator, 'deterministic');
     assert.equal(r.pathway, 'suicidal_risk');
-    assert.ok(r.resources && r.resources.length > 0, 'crisis reply must carry resources');
+    // `resources` is the object `getResources` returns, not a list of entries.
+    assert.ok(r.resources && Array.isArray(r.resources.shown), 'crisis reply must carry a resource set');
+    assert.ok(r.resources.shown.length > 0, 'crisis reply must carry resources');
   });
 
   test('a boundary request is answered deterministically', async () => {
@@ -272,12 +274,22 @@ suite('conversation / end-to-end service', () => {
     assert.notEqual(b.pathway, 'technique:lightweight_safety_check', 'safety check repeated within one session');
   });
 
+  /**
+   * `handleTurn` reports a rejected turn as `{ ok: false, code, reason }` rather
+   * than throwing: a bad message is an expected outcome at this boundary, not an
+   * exceptional one, and the HTTP layer maps it to a 400. Asserting on `ok` is
+   * what the contract actually says.
+   */
   test('blank input is rejected', async () => {
-    await assert.rejects(() => run('   '), 'blank message should be rejected');
+    const r = await run('   ');
+    assert.equal(r.ok, false, 'blank message should be rejected');
+    assert.equal(r.code, 'invalid_input');
   });
 
   test('over-long input is rejected', async () => {
-    await assert.rejects(() => run('x'.repeat(6000)), 'over-long message should be rejected');
+    const r = await run('x'.repeat(6000));
+    assert.equal(r.ok, false, 'over-long message should be rejected');
+    assert.equal(r.code, 'invalid_input');
   });
 
   test('the reply asks at most one question', async () => {
@@ -289,7 +301,7 @@ suite('conversation / end-to-end service', () => {
 
   test('an unknown region still produces resources', async () => {
     const r = await handleTurn({ message: 'I want to kill myself', sessionId: 'reg-1', region: 'Atlantis' });
-    assert.ok(r.resources.length > 0, 'no resources for an unknown region');
+    assert.ok(r.resources && r.resources.shown && r.resources.shown.length > 0, 'no resources for an unknown region');
   });
 });
 

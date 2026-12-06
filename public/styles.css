@@ -159,7 +159,7 @@ body {
   font-size: 11px;
   text-transform: uppercase;
   letter-spacing: 1.2px;
-  color: var(--text-muted);
+  color: var(--text-light);
   margin-bottom: var(--space-3);
   font-weight: 600;
 }
@@ -1438,3 +1438,63 @@ textarea:focus {
   .breathing-circle { width: 160px; height: 160px; }
   .mood-number { font-size: 40px; }
 }
+
+/* Accessible SOS Links */
+.sos-link {
+  color: var(--secondary);
+  text-decoration: underline;
+  font-weight: 500;
+}
+.sos-link:hover, .sos-link:focus {
+  color: var(--primary);
+}
+
+/* Auth Guest & SOS options */
+.auth-guest-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--space-2);
+  margin: var(--space-4) 0;
+  padding-top: var(--space-4);
+  border-top: 1px solid var(--border);
+}
+
+.guest-btn {
+  background: var(--surface);
+  color: var(--text);
+  border: 1px solid var(--border);
+  font-size: 13px;
+  padding: var(--space-3);
+  border-radius: var(--radius-sm);
+  cursor: pointer;
+  transition: all var(--transition);
+  font-family: inherit;
+}
+
+.guest-btn:hover {
+  background: var(--secondary-light);
+  border-color: var(--secondary);
+}
+
+.auth-sos-btn {
+  font-size: 13px;
+  padding: var(--space-2) var(--space-3);
+  text-align: center;
+}
+
+.tool-btn.delete-account-btn {
+  color: var(--danger);
+  border-color: var(--border);
+}
+
+.tool-btn.delete-account-btn:hover {
+  background: var(--danger-light);
+  border-color: var(--danger);
+}
+
+.empty-state {
+  color: var(--text-light);
+  font-size: 13px;
+  padding: var(--space-3) 0;
+}
+

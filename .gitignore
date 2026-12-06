@@ -1,10 +1,11 @@
 # Dependencies
 node_modules/
 
-# Logs
+# Logs & runtime
 *.log
 server.log
 server.err.log
+.server.pid
 
 # Environment variables
 .env

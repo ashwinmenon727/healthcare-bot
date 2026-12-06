@@ -36,14 +36,9 @@ function greeting(name, turnCount = 0) {
  * stopping, because that is a conversation with a doctor or a counsellor.
  */
 function substanceAcknowledgement(analysis, name) {
-  const shame = analysis.primaryEmotion === 'shame' || analysis.primaryEmotion === 'guilt';
-  const opening = shame
-    ? `Using something to get through a hard stretch${name} does not make you a bad person, and the fact that you feel awful about it is not hypocrisy — it usually means you wanted a different way through.`
-    : `Thank you for saying that${name} — it takes a bit to say out loud.`;
   return (
-    `${opening}\n\n` +
-    "I'm not going to tell you whether to use or stop, because that is a conversation with a doctor or a counsellor who can factor in what is going on in your head. " +
-    'I can talk with you about how it is affecting you, and help you get ready to have that conversation if it would help.'
+    `Thank you for telling me that${name}. It's not easy to say, and noticing it matters.\n\n` +
+    "If you have been drinking heavily or most days, please don't stop suddenly on your own, because alcohol withdrawal can be dangerous — a doctor or healthcare professional can help you reduce or stop safely."
   );
 }
 

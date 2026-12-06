@@ -5,10 +5,14 @@
 
 // ═══════════ STATE ═══════════
 let sessionId = localStorage.getItem('mindora_session_id') || null;
-let authToken = localStorage.getItem('mindora_token') || null;
+let authToken = null; // Stored in memory only; authentication uses HttpOnly session cookies
 let currentUser = null;
 let isSending = false;
 let currentView = 'dashboard';
+let isGuestMode = false;
+
+// Remove any legacy tokens from localStorage to prevent XSS exfiltration
+localStorage.removeItem('mindora_token');
 
 const moodHistory = JSON.parse(localStorage.getItem('mindora_moods') || '[]');
 const journalHistory = JSON.parse(localStorage.getItem('mindora_journals') || '[]');
@@ -94,11 +98,18 @@ function showAuth() {
   appView.classList.add('hidden');
 }
 
-function showApp() {
+function showApp(isGuest = false) {
+  isGuestMode = Boolean(isGuest);
   authView.classList.add('hidden');
   appView.classList.remove('hidden');
-  loadUserData();
-  showView('dashboard');
+  if (isGuestMode) {
+    currentUser = null;
+    document.getElementById('dashboardUserName').textContent = ' (Guest)';
+    showView('chat');
+  } else {
+    loadUserData();
+    showView('dashboard');
+  }
 }
 
 function showView(view) {
@@ -136,15 +147,15 @@ async function handleLogin(e) {
       body: JSON.stringify({ username, password })
     });
     const data = await res.json();
-    if (!data.success) {
-      feedback.textContent = data.message;
+    if (!res.ok || !data.success) {
+      feedback.textContent = data.message || data.error || 'Invalid username or password.';
       feedback.className = 'auth-feedback error';
       return;
     }
-    authToken = data.token;
+    authToken = data.token || null;
     currentUser = data.user;
-    localStorage.setItem('mindora_token', authToken);
-    showApp();
+    localStorage.removeItem('mindora_token');
+    showApp(false);
   } catch (err) {
     feedback.textContent = 'Something went wrong. Please try again.';
     feedback.className = 'auth-feedback error';
@@ -157,6 +168,12 @@ async function handleRegister(e) {
   const password = document.getElementById('registerPassword').value;
   const feedback = document.getElementById('registerFeedback');
 
+  if (password.length < 10) {
+    feedback.textContent = 'Password must be at least 10 characters.';
+    feedback.className = 'auth-feedback error';
+    return;
+  }
+
   feedback.textContent = 'Creating account...';
   feedback.className = 'auth-feedback';
 
@@ -167,8 +184,8 @@ async function handleRegister(e) {
       body: JSON.stringify({ username, password })
     });
     const data = await res.json();
-    if (!data.success) {
-      feedback.textContent = data.message;
+    if (!res.ok || !data.success) {
+      feedback.textContent = data.message || data.error || 'Could not create account.';
       feedback.className = 'auth-feedback error';
       return;
     }
@@ -180,10 +197,13 @@ async function handleRegister(e) {
     });
     const loginData = await loginRes.json();
     if (loginData.success) {
-      authToken = loginData.token;
+      authToken = loginData.token || null;
       currentUser = loginData.user;
-      localStorage.setItem('mindora_token', authToken);
-      showApp();
+      localStorage.removeItem('mindora_token');
+      showApp(false);
+    } else {
+      feedback.textContent = loginData.message || loginData.error || 'Account created! Please sign in.';
+      feedback.className = 'auth-feedback';
     }
   } catch (err) {
     feedback.textContent = 'Something went wrong. Please try again.';
@@ -195,22 +215,48 @@ async function handleLogout() {
   try {
     await fetch('/api/auth/logout', {
       method: 'POST',
-      headers: { 'Authorization': 'Bearer ' + authToken }
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
     });
   } catch (err) { }
   authToken = null;
   currentUser = null;
+  isGuestMode = false;
   localStorage.removeItem('mindora_token');
   localStorage.removeItem('mindora_session_id');
   showAuth();
 }
 
+async function handleDeleteAccount() {
+  if (!currentUser && isGuestMode) {
+    alert('No account is signed in.');
+    return;
+  }
+  if (!window.confirm('Are you sure you want to delete your account and all data? This cannot be undone.')) {
+    return;
+  }
+  try {
+    const res = await fetch('/api/user/account', {
+      method: 'DELETE',
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+    });
+    if (res.ok) {
+      alert('Account and data deleted.');
+      handleLogout();
+    } else {
+      const d = await res.json().catch(() => ({}));
+      alert(d.error || 'Failed to delete account.');
+    }
+  } catch (_) {
+    alert('Network error deleting account.');
+  }
+}
+
 async function loadUserData() {
-  if (!authToken) return;
   try {
     const res = await fetch('/api/user/data', {
-      headers: { 'Authorization': 'Bearer ' + authToken }
+      headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
     });
+    if (!res.ok) return;
     const data = await res.json();
     if (data.success) {
       currentUser = data.data;
@@ -259,8 +305,10 @@ function renderDashboard() {
 
   // Today's mood
   const moods = currentUser.moodHistory || [];
-  const today = new Date().toDateString();
-  const todayMoods = moods.filter(m => new Date(m.timestamp).toDateString() === today);
+  const todayMoods = moods.filter(m => {
+    const raw = m.createdAt || m.timestamp || m.time;
+    return raw ? new Date(raw).toDateString() === today : false;
+  });
   const todayMood = todayMoods.length > 0 ? todayMoods[todayMoods.length - 1].value : null;
   document.getElementById('todayMood').textContent = todayMood ? moodEmojiFor(todayMood) + ' ' + moodLabelFor(todayMood) : '—';
 
@@ -306,14 +354,11 @@ function addMessage(content, role, meta = {}) {
   bubble.innerHTML = formatMessage(content);
   messageDiv.appendChild(bubble);
 
-  // Message actions (copy, retry, delete)
+  // Message actions (copy, delete)
   if (role === 'bot') {
     const actions = document.createElement('div');
     actions.className = 'message-actions';
     actions.innerHTML = '<button class="action-btn copy-btn" title="Copy" aria-label="Copy response">&#128203;</button>';
-    if (meta.crisis && meta.crisis.level && (meta.crisis.level === 'high' || meta.crisis.level === 'severe')) {
-      actions.innerHTML += '<button class="action-btn retry-btn" title="Get a different response" aria-label="Retry">&#x1f504;</button>';
-    }
     messageDiv.appendChild(actions);
   }
 
@@ -324,7 +369,7 @@ function addMessage(content, role, meta = {}) {
     delBtn.className = 'action-btn delete-btn';
     delBtn.title = 'Delete message';
     delBtn.setAttribute('aria-label', 'Delete message');
-    delBtn.innerHTML = '&#x9425;';
+    delBtn.innerHTML = '✕';
     delBtn.addEventListener('click', () => {
       messageDiv.remove();
     });
@@ -548,7 +593,12 @@ function openModal(modal) {
 }
 
 function closeModal(modal) {
-  if (modal) modal.classList.remove('active');
+  if (modal) {
+    modal.classList.remove('active');
+    if (modal === breathingModal || modal.id === 'breathingModal') {
+      pauseBreathing();
+    }
+  }
 }
 
 // ═══════════ BREATHING EXERCISE ═══════════
@@ -580,9 +630,15 @@ function startBreathing() {
   function runPhase() {
     if (!breathingRunning) return;
     const phase = BREATHING_PHASES[phaseIndex % BREATHING_PHASES.length];
+    const prefersReducedMotion = window.matchMedia && window.matchMedia('(prefers-reduced-motion: reduce)').matches;
 
-    circle.style.transform = phaseIndex % 4 === 0 ? 'scale(1.15)' : phaseIndex % 4 === 2 ? 'scale(1)' : 'scale(1.15)';
-    circle.style.boxShadow = phaseIndex % 4 === 1 ? '0 12px 48px rgba(74,124,247,0.45)' : '0 8px 40px rgba(74,124,247,0.3)';
+    if (!prefersReducedMotion) {
+      circle.style.transform = phaseIndex % 4 === 0 ? 'scale(1.15)' : phaseIndex % 4 === 2 ? 'scale(1)' : 'scale(1.15)';
+      circle.style.boxShadow = phaseIndex % 4 === 1 ? '0 12px 48px rgba(74,124,247,0.45)' : '0 8px 40px rgba(74,124,247,0.3)';
+    } else {
+      circle.style.transform = 'scale(1)';
+      circle.style.boxShadow = '0 8px 40px rgba(74,124,247,0.3)';
+    }
 
     phaseEl.textContent = phase.label;
 
@@ -696,44 +752,56 @@ function renderMoodHistory() {
   const list = document.getElementById('moodHistoryList');
   list.innerHTML = '';
 
-  if (moodHistory.length === 0) {
-    list.innerHTML = '<p style="color: var(--text-light); font-size: 13px;">No moods tracked yet.</p>';
+  const activeMoods = (currentUser && currentUser.moodHistory && currentUser.moodHistory.length)
+    ? currentUser.moodHistory
+    : moodHistory;
+
+  if (!activeMoods || activeMoods.length === 0) {
+    list.innerHTML = '<p class="empty-state">No moods tracked yet.</p>';
     return;
   }
 
-  const recent = [...moodHistory].slice(-5).reverse();
+  const recent = [...activeMoods].slice(-5).reverse();
   recent.forEach(m => {
     const entry = document.createElement('div');
     entry.className = 'mood-entry';
-    const d = new Date(m.time);
-    const time = d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' });
+    const rawTime = m.createdAt || m.time || m.timestamp;
+    const d = rawTime ? new Date(rawTime) : new Date();
+    const time = !isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
     entry.innerHTML = '<span>' + moodEmojiFor(m.value) + ' ' + m.value + '/10</span><span>' + time + '</span>';
     list.appendChild(entry);
   });
 }
 
 async function saveMood() {
+  const saveBtn = document.getElementById('saveMoodBtn');
+  if (saveBtn) saveBtn.disabled = true;
+
   const value = parseInt(moodSlider.value, 10);
   moodHistory.push({ value: value, time: new Date().toISOString() });
   localStorage.setItem('mindora_moods', JSON.stringify(moodHistory));
-  renderMoodHistory();
 
-  if (authToken) {
-    try {
+  try {
+    if (authToken || currentUser) {
       await fetch('/api/mood', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + authToken
+          ...(authToken ? { 'Authorization': 'Bearer ' + authToken } : {})
         },
         body: JSON.stringify({ value: value })
       });
-      loadUserData();
-    } catch (err) {
-      // Ignore - local save already happened
+      await loadUserData();
     }
+  } catch (err) {
+    // Local save already recorded
+  } finally {
+    renderMoodHistory();
+    closeModal(moodModal);
+    if (saveBtn) saveBtn.disabled = false;
   }
 
+  showView('chat');
   messageInput.value = "I'm feeling " + value + "/10 right now.";
   await sendMessage();
 }
@@ -761,17 +829,17 @@ function handleTool(tool) {
     return;
   }
   if (tool === 'grounding') {
+    if (currentView !== 'chat') showView('chat');
     addBotMessage(
       "5-4-3-2-1 Grounding Exercise\n\nLook around and name:\n\u2022 5 things you can see\n\u2022 4 things you can touch\n\u2022 3 things you can hear\n\u2022 2 things you can smell\n\u2022 1 thing you can taste\n\nTake your time with each one. What did you notice?"
     );
-    if (currentView !== 'chat') showView('chat');
     return;
   }
   if (tool === 'gratitude') {
+    if (currentView !== 'chat') showView('chat');
     addBotMessage(
       "Let's try a gratitude check-in. Name three things \u2014 however small \u2014 you're grateful for today.\n\n1. ...\n2. ...\n3. ...\n\nWhat's one of yours?"
     );
-    if (currentView !== 'chat') showView('chat');
     return;
   }
 }
@@ -794,6 +862,21 @@ document.getElementById('registerTab').addEventListener('click', function() {
   document.getElementById('loginForm').classList.add('hidden');
 });
 document.getElementById('logoutBtn').addEventListener('click', handleLogout);
+
+const deleteAccountBtn = document.getElementById('deleteAccountBtn');
+if (deleteAccountBtn) {
+  deleteAccountBtn.addEventListener('click', handleDeleteAccount);
+}
+
+const guestChatBtn = document.getElementById('guestChatBtn');
+if (guestChatBtn) {
+  guestChatBtn.addEventListener('click', function() { showApp(true); });
+}
+
+const authSosBtn = document.getElementById('authSosBtn');
+if (authSosBtn) {
+  authSosBtn.addEventListener('click', function() { openModal(sosModal); });
+}
 
 // Navigation
 document.querySelectorAll('[data-nav]').forEach(function(btn) {
@@ -888,21 +971,22 @@ document.addEventListener('click', function(e) {
 // ═══════════ INIT ═══════════
 
 function init() {
-  if (authToken) {
-    fetch('/api/auth/me', {
-      headers: { 'Authorization': 'Bearer ' + authToken }
-    }).then(function(res) {
-      if (res.ok) {
-        showApp();
-      } else {
-        authToken = null;
-        localStorage.removeItem('mindora_token');
-        showAuth();
-      }
-    }).catch(function() { showAuth(); });
-  } else {
+  localStorage.removeItem('mindora_token');
+  fetch('/api/auth/me', {
+    headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}
+  }).then(function(res) {
+    if (res.ok) return res.json();
+    return null;
+  }).then(function(data) {
+    if (data && data.success && data.user) {
+      currentUser = data.user;
+      showApp(false);
+    } else {
+      showAuth();
+    }
+  }).catch(function() {
     showAuth();
-  }
+  });
   initWelcome();
 }
 

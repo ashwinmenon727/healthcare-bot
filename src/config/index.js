@@ -90,7 +90,7 @@ const config = {
 
   ai: {
     // 'mock' runs fully offline and deterministically. 'openai' calls a hosted model.
-    provider: str('AI_PROVIDER', isProduction ? 'mock' : 'mock'),
+    provider: isTest ? (process.env.AI_PROVIDER || 'mock') : str('AI_PROVIDER', 'mock'),
     model: str('AI_MODEL', 'gpt-4o-mini'),
     apiKey: str('OPENAI_API_KEY', null),
     baseUrl: str('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
@@ -140,8 +140,14 @@ const config = {
 
   rateLimits: {
     enabled: bool('RATE_LIMIT_ENABLED', !isTest),
-    auth: { limit: int('RATE_LIMIT_AUTH', 10), windowMs: int('RATE_LIMIT_AUTH_WINDOW_MS', 15 * 60 * 1000) },
-    register: { limit: int('RATE_LIMIT_REGISTER', 5), windowMs: int('RATE_LIMIT_REGISTER_WINDOW_MS', 60 * 60 * 1000) },
+    auth: {
+      limit: int('RATE_LIMIT_AUTH', isProduction ? 10 : 50),
+      windowMs: int('RATE_LIMIT_AUTH_WINDOW_MS', isProduction ? 15 * 60 * 1000 : 60 * 1000)
+    },
+    register: {
+      limit: int('RATE_LIMIT_REGISTER', isProduction ? 5 : 50),
+      windowMs: int('RATE_LIMIT_REGISTER_WINDOW_MS', isProduction ? 60 * 60 * 1000 : 60 * 1000)
+    },
     chat: { limit: int('RATE_LIMIT_CHAT', 40), windowMs: int('RATE_LIMIT_CHAT_WINDOW_MS', 60 * 1000) },
     analysis: { limit: int('RATE_LIMIT_ANALYSIS', 60), windowMs: int('RATE_LIMIT_ANALYSIS_WINDOW_MS', 60 * 1000) },
     sensitive: { limit: int('RATE_LIMIT_SENSITIVE', 20), windowMs: int('RATE_LIMIT_SENSITIVE_WINDOW_MS', 60 * 60 * 1000) }

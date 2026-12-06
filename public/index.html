@@ -43,15 +43,20 @@
       <form id="registerForm" class="auth-form hidden">
         <div class="form-group">
           <label for="registerUsername">Username</label>
-          <input type="text" id="registerUsername" placeholder="Choose a username" autocomplete="username" required />
+          <input type="text" id="registerUsername" placeholder="3-32 characters (letters, numbers)" pattern="^[A-Za-z0-9][A-Za-z0-9._-]{2,31}$" title="3-32 characters: letters, numbers, dot, dash, or underscore" autocomplete="username" required />
         </div>
         <div class="form-group">
           <label for="registerPassword">Password</label>
-          <input type="password" id="registerPassword" placeholder="At least 6 characters" autocomplete="new-password" required />
+          <input type="password" id="registerPassword" placeholder="At least 10 characters" minlength="10" autocomplete="new-password" required />
         </div>
         <button type="submit" class="btn auth-submit">Create Account</button>
         <p class="auth-feedback" id="registerFeedback" aria-live="polite"></p>
       </form>
+
+      <div class="auth-guest-section">
+        <button type="button" class="btn guest-btn" id="guestChatBtn">💬 Talk to MINDORA without an account</button>
+        <button type="button" class="btn sos-btn auth-sos-btn" id="authSosBtn">🆘 In crisis? Immediate emergency support</button>
+      </div>
 
       <p class="auth-disclaimer">MINDORA is an AI wellbeing companion — not a replacement for professional help.</p>
     </div>
@@ -106,6 +111,9 @@
         <h3>Account</h3>
         <button class="tool-btn" id="logoutBtn" title="Sign out">
           <span>👋</span> Sign Out
+        </button>
+        <button class="tool-btn delete-account-btn" id="deleteAccountBtn" title="Delete account and all data">
+          <span>🗑️</span> Delete Account
         </button>
       </div>
 
@@ -309,19 +317,31 @@
       <div class="sos-resources">
         <div class="sos-resource">
           <span class="res-icon">📞</span>
-          <div><strong>Emergency services</strong><p>911 (US) · 999 (UK) · 112 (EU)</p></div>
+          <div>
+            <strong>Emergency services</strong>
+            <p><a href="tel:911" class="sos-link">911 (US)</a> · <a href="tel:999" class="sos-link">999 (UK)</a> · <a href="tel:112" class="sos-link">112 (EU)</a></p>
+          </div>
         </div>
         <div class="sos-resource">
           <span class="res-icon">💬</span>
-          <div><strong>Crisis Text Line</strong><p>Text HOME to 741741</p></div>
+          <div>
+            <strong>Crisis Text Line</strong>
+            <p><a href="sms:741741?body=HOME" class="sos-link">Text HOME to 741741</a> (24/7, free & confidential)</p>
+          </div>
         </div>
         <div class="sos-resource">
           <span class="res-icon">🌐</span>
-          <div><strong>Suicide Prevention Lifeline</strong><p>1-800-273-8255</p></div>
+          <div>
+            <strong>988 Suicide & Crisis Lifeline</strong>
+            <p><a href="tel:988" class="sos-link">Call or text 988</a> (US & Canada, 24/7, free & confidential)</p>
+          </div>
         </div>
         <div class="sos-resource">
           <span class="res-icon">🌍</span>
-          <div><strong>International Resources</strong><p>iasp.info/resources/Crisis_Centres/</p></div>
+          <div>
+            <strong>International Resources</strong>
+            <p><a href="https://www.iasp.info/resources/Crisis_Centres/" target="_blank" rel="noopener noreferrer" class="sos-link">iasp.info/resources/Crisis_Centres/</a></p>
+          </div>
         </div>
       </div>
       <button class="btn emergency-btn" data-close="sosModal">I understand — stay here with me</button>
