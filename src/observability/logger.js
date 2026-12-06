@@ -14,7 +14,7 @@ const config = require('../config');
 const LEVELS = { error: 0, warn: 1, info: 2, debug: 3 };
 const threshold = LEVELS[config.logging.level] ?? LEVELS.info;
 
-const SENSITIVE_KEY = /(pass(word)?|secret|token|authorization|cookie|api[_-]?key|message|content|text|journal|prompt|note|body|email|phone|address)/i;
+const SENSITIVE_KEY = /(pass(word)?|secret|token|authorization|cookie|api[_-]?key|message|content|text|journal|prompt|note|body|email|phone|address|symptom|diagnosis|medication|clinical|medical|userAgent|username)/i;
 
 /** Keys that contain the word "message" but are safe operational metadata. */
 const SAFE_KEY_OVERRIDES = new Set(['messageCount', 'messagesTotal', 'messageId', 'messageLength', 'errorMessage', 'logMessage']);

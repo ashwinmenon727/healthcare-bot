@@ -1,5 +1,8 @@
 'use strict';
 
+if (!process.env.NODE_ENV) process.env.NODE_ENV = 'test';
+process.env.MINDORA_TEST = '1';
+
 const { report } = require('./harness');
 require('./safety.test');
 require('./analysis.test');

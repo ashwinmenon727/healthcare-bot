@@ -76,9 +76,14 @@ function createChatRouter({ repository, limiters }) {
           v.string(value, { label: 'region', max: 2, pattern: /^[A-Za-z]{2}$/ })
       });
       if (!check.ok) {
+        const rawSessionId = req.body && req.body.sessionId;
+        const safeSessionId =
+          typeof rawSessionId === 'string' && v.SESSION_ID_PATTERN.test(rawSessionId)
+            ? rawSessionId
+            : undefined;
         return res
           .status(400)
-          .json({ error: check.message, code: 'invalid_input', sessionId: req.body && req.body.sessionId });
+          .json({ error: check.message, code: 'invalid_input', sessionId: safeSessionId });
       }
 
       const supplied = req.body && typeof req.body.sessionId === 'string' ? req.body.sessionId : null;

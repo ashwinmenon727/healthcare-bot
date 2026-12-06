@@ -423,6 +423,49 @@ async function main() {
       const res = await api.post('/api/chat', '"just a string"', { headers: { 'content-type': 'application/json' } });
       assert.equal(res.status, 400);
     });
+
+    test('prototype pollution keys are refused with 400', async () => {
+      for (const payload of [
+        '{"message":"hi","__proto__":{"admin":true}}',
+        '{"message":"hi","nested":{"constructor":{"prototype":{"admin":true}}}}'
+      ]) {
+        const res = await api.post('/api/chat', payload, { headers: { 'content-type': 'application/json' } });
+        assert.equal(res.status, 400);
+        assert.equal(res.body.code, 'forbidden_key');
+      }
+    });
+
+    test('excessively nested JSON is refused with 400', async () => {
+      let nested = { leaf: 'x' };
+      for (let i = 0; i < config.server.jsonDepth + 2; i += 1) {
+        nested = { child: nested };
+      }
+      const res = await api.post('/api/chat', { message: 'hi', nested });
+      assert.equal(res.status, 400);
+      assert.equal(res.body.code, 'json_depth_exceeded');
+    });
+
+    test('invalid sessionId is not reflected on 400 chat error', async () => {
+      const badId = '<script>alert(1)</script>';
+      const res = await api.post('/api/chat', { message: '', sessionId: badId });
+      assert.equal(res.status, 400);
+      assert.excludes(res.text, badId);
+    });
+
+    test('sql injection and xss payloads are safely handled without 500 or leaks', async () => {
+      const sqli = "' OR '1'='1'; DROP TABLE users; --";
+      const xss = '<img src=x onerror=alert(1)>';
+      const loginRes = await api.post('/api/auth/login', { username: sqli, password: 'somepassword123' });
+      assert.equal(loginRes.status, 401);
+
+      const chatRes = await api.post('/api/chat', { message: xss });
+      assert.equal(chatRes.status, 200);
+      assert.excludes(chatRes.headers.get('content-type') || '', 'text/html');
+
+      const journalRes = await api.post('/api/journal', { text: `${sqli} ${xss}` }, { cookie: alice.cookie });
+      assert.equal(journalRes.status, 200);
+      assert.equal(config.ai.provider, 'mock');
+    });
   });
 
   /** ══════════════ safety reachable through HTTP ══════════════ */

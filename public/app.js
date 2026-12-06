@@ -221,8 +221,19 @@ async function handleLogout() {
   authToken = null;
   currentUser = null;
   isGuestMode = false;
+  sessionId = null;
+  lastUserMessage = '';
+  lastSessionId = null;
+  moodHistory.length = 0;
+  journalHistory.length = 0;
   localStorage.removeItem('mindora_token');
   localStorage.removeItem('mindora_session_id');
+  localStorage.removeItem('mindora_moods');
+  localStorage.removeItem('mindora_journals');
+  if (messagesArea) {
+    messagesArea.innerHTML = '';
+    initWelcome();
+  }
   showAuth();
 }
 
@@ -271,7 +282,7 @@ async function loadUserData() {
 // ═══════════ DASHBOARD ═══════════
 
 async function saveMoodFromDashboard(value) {
-  if (!authToken) return;
+  if (!authToken && !currentUser) return;
   const feedback = document.getElementById('moodFeedback');
   feedback.textContent = 'Saving your mood...';
 
@@ -280,7 +291,7 @@ async function saveMoodFromDashboard(value) {
       method: 'POST',
       headers: {
         'Content-Type': 'application/json',
-        'Authorization': 'Bearer ' + authToken
+        ...(authToken ? { 'Authorization': 'Bearer ' + authToken } : {})
       },
       body: JSON.stringify({ value })
     });
@@ -304,6 +315,7 @@ function renderDashboard() {
   if (!currentUser) return;
 
   // Today's mood
+  const today = new Date().toDateString();
   const moods = currentUser.moodHistory || [];
   const todayMoods = moods.filter(m => {
     const raw = m.createdAt || m.timestamp || m.time;
@@ -337,7 +349,13 @@ function renderDashboard() {
       div.className = 'journal-preview';
       const date = new Date(entry.createdAt).toLocaleDateString('en-US', { month: 'short', day: 'numeric' });
       const text = entry.text.length > 100 ? entry.text.slice(0, 100) + '...' : entry.text;
-      div.innerHTML = '<span class="journal-date">' + date + '</span><p>' + escapeHtml(text) + '</p>';
+      const dateEl = document.createElement('span');
+      dateEl.className = 'journal-date';
+      dateEl.textContent = date;
+      const bodyEl = document.createElement('p');
+      bodyEl.textContent = text;
+      div.appendChild(dateEl);
+      div.appendChild(bodyEl);
       recentList.appendChild(div);
     });
   }
@@ -704,13 +722,13 @@ async function saveJournal() {
     return;
   }
 
-  if (authToken) {
+  if (authToken || currentUser) {
     try {
       const res = await fetch('/api/journal', {
         method: 'POST',
         headers: {
           'Content-Type': 'application/json',
-          'Authorization': 'Bearer ' + authToken
+          ...(authToken ? { 'Authorization': 'Bearer ' + authToken } : {})
         },
         body: JSON.stringify({
           text: text,
@@ -768,7 +786,13 @@ function renderMoodHistory() {
     const rawTime = m.createdAt || m.time || m.timestamp;
     const d = rawTime ? new Date(rawTime) : new Date();
     const time = !isNaN(d.getTime()) ? d.toLocaleTimeString('en-US', { hour: 'numeric', minute: '2-digit' }) : '';
-    entry.innerHTML = '<span>' + moodEmojiFor(m.value) + ' ' + m.value + '/10</span><span>' + time + '</span>';
+    const numericMood = Number(m.value);
+    const labelSpan = document.createElement('span');
+    labelSpan.textContent = moodEmojiFor(numericMood) + ' ' + (Number.isFinite(numericMood) ? numericMood : '?') + '/10';
+    const timeSpan = document.createElement('span');
+    timeSpan.textContent = time;
+    entry.appendChild(labelSpan);
+    entry.appendChild(timeSpan);
     list.appendChild(entry);
   });
 }
@@ -778,8 +802,10 @@ async function saveMood() {
   if (saveBtn) saveBtn.disabled = true;
 
   const value = parseInt(moodSlider.value, 10);
-  moodHistory.push({ value: value, time: new Date().toISOString() });
-  localStorage.setItem('mindora_moods', JSON.stringify(moodHistory));
+  if (!authToken && !currentUser) {
+    moodHistory.push({ value: value, time: new Date().toISOString() });
+    localStorage.setItem('mindora_moods', JSON.stringify(moodHistory));
+  }
 
   try {
     if (authToken || currentUser) {

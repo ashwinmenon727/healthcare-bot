@@ -34,13 +34,15 @@ function loadDriver() {
   return Pool;
 }
 
-function createPostgresRepository({ url, poolMax, idleTimeoutMs, connectTimeoutMs } = {}) {
+function createPostgresRepository({ url, poolMax, idleTimeoutMs, connectTimeoutMs, ssl } = {}) {
   const Driver = loadDriver();
+  const useSsl = ssl !== undefined ? ssl : config.db.ssl;
   const pool = new Driver({
     connectionString: url || config.db.url,
     max: poolMax || config.db.poolMax,
     idleTimeoutMillis: idleTimeoutMs || config.db.idleTimeoutMs,
-    connectionTimeoutMillis: connectTimeoutMs || config.db.connectTimeoutMs
+    connectionTimeoutMillis: connectTimeoutMs || config.db.connectTimeoutMs,
+    ...(useSsl ? { ssl: typeof useSsl === 'object' ? useSsl : { rejectUnauthorized: true } } : {})
   });
 
   // A pool-level error (server restart, idle client killed) must not crash the
@@ -215,8 +217,8 @@ async function findUserRow(username, exec) {
     async purgeOlderThan(days) {
       if (!days || days <= 0) return 0;
       const result = await query(
-        "DELETE FROM mood_entries WHERE created_at < now() - ($1 || ' days')::interval",
-        [String(days)]
+        'DELETE FROM mood_entries WHERE created_at < now() - make_interval(days => $1)',
+        [Math.floor(days)]
       );
       return result.rowCount || 0;
     }
@@ -255,8 +257,8 @@ async function findUserRow(username, exec) {
     async purgeOlderThan(days) {
       if (!days || days <= 0) return 0;
       const result = await query(
-        "DELETE FROM journal_entries WHERE created_at < now() - ($1 || ' days')::interval",
-        [String(days)]
+        'DELETE FROM journal_entries WHERE created_at < now() - make_interval(days => $1)',
+        [Math.floor(days)]
       );
       return result.rowCount || 0;
     }
@@ -314,17 +316,18 @@ async function findUserRow(username, exec) {
 
     async purgeOlderThan(days, { roles } = {}) {
       if (!days || days <= 0) return 0;
+      const wholeDays = Math.floor(days);
       if (!roles) {
         const result = await query(
-          "DELETE FROM conversations WHERE last_seen_at < now() - ($1 || ' days')::interval",
-          [String(days)]
+          'DELETE FROM conversations WHERE last_seen_at < now() - make_interval(days => $1)',
+          [wholeDays]
         );
         return result.rowCount || 0;
       }
       const result = await query(
-        "DELETE FROM conversation_messages WHERE created_at < now() - ($1 || ' days')::interval " +
+        'DELETE FROM conversation_messages WHERE created_at < now() - make_interval(days => $1) ' +
           'AND role = ANY($2::text[])',
-        [String(days), roles]
+        [wholeDays, roles]
       );
       return result.rowCount || 0;
     }
@@ -368,8 +371,8 @@ async function findUserRow(username, exec) {
     async purgeOlderThan(days) {
       if (!days || days <= 0) return 0;
       const result = await query(
-        "DELETE FROM audit_events WHERE created_at < now() - ($1 || ' days')::interval",
-        [String(days)]
+        'DELETE FROM audit_events WHERE created_at < now() - make_interval(days => $1)',
+        [Math.floor(days)]
       );
       return result.rowCount || 0;
     }

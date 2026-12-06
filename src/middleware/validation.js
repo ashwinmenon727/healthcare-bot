@@ -119,6 +119,42 @@ function validate(body, schema) {
   return ok(result);
 }
 
+const FORBIDDEN_KEYS = new Set(['__proto__', 'constructor', 'prototype']);
+
+/**
+ * Guards parsed JSON request bodies against excessive nesting (DoS) and
+ * prototype-pollution keys before any route handler inspects them.
+ */
+function inspectJsonStructure(value, maxDepth = 6, depth = 0) {
+  if (value === null || typeof value !== 'object') return { ok: true };
+  if (depth > maxDepth) {
+    return {
+      ok: false,
+      code: 'json_depth_exceeded',
+      message: `Request body exceeds maximum nesting depth (${maxDepth})`
+    };
+  }
+  if (Array.isArray(value)) {
+    for (const item of value) {
+      const check = inspectJsonStructure(item, maxDepth, depth + 1);
+      if (!check.ok) return check;
+    }
+    return { ok: true };
+  }
+  for (const key of Object.getOwnPropertyNames(value)) {
+    if (FORBIDDEN_KEYS.has(key)) {
+      return {
+        ok: false,
+        code: 'forbidden_key',
+        message: 'Invalid property name in request body'
+      };
+    }
+    const check = inspectJsonStructure(value[key], maxDepth, depth + 1);
+    if (!check.ok) return check;
+  }
+  return { ok: true };
+}
+
 module.exports = {
   string,
   integer,
@@ -127,6 +163,7 @@ module.exports = {
   chatMessage,
   conversationId,
   validate,
+  inspectJsonStructure,
   ok,
   fail,
   SESSION_ID_PATTERN

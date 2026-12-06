@@ -41,6 +41,7 @@ const { createRetentionJob } = require('./services/retention');
 const { createLimiters } = require('./middleware/rateLimit');
 const { createAuthentication } = require('./middleware/authenticate');
 const { createCsrfGuard } = require('./middleware/csrf');
+const { inspectJsonStructure } = require('./middleware/validation');
 const { notFound, errorHandler } = require('./middleware/errors');
 const requestContext = require('./middleware/requestContext');
 const securityHeaders = require('./middleware/security');
@@ -97,6 +98,15 @@ function createApp(options = {}) {
       strict: true
     })
   );
+  app.use((req, res, next) => {
+    if (req.body !== undefined) {
+      const structure = inspectJsonStructure(req.body, config.server.jsonDepth);
+      if (!structure.ok) {
+        return res.status(400).json({ error: structure.message, code: structure.code });
+      }
+    }
+    return next();
+  });
   app.use(createCsrfGuard());
   app.use(load);
 

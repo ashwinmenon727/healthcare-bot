@@ -38,7 +38,11 @@ function loadDotEnv(file) {
   }
 }
 
-loadDotEnv(path.join(ROOT, '.env'));
+const isTest = process.env.NODE_ENV === 'test' || process.env.MINDORA_TEST === '1';
+
+// Skip .env during automated tests so local credentials or provider settings
+// cannot leak into test runs or trigger external HTTP calls.
+if (!isTest) loadDotEnv(path.join(ROOT, '.env'));
 
 function str(key, fallback) {
   const value = process.env[key];
@@ -66,7 +70,6 @@ function list(key, fallback) {
 
 const nodeEnv = str('NODE_ENV', 'development');
 const isProduction = nodeEnv === 'production';
-const isTest = nodeEnv === 'test' || process.env.MINDORA_TEST === '1';
 
 const config = {
   root: ROOT,
@@ -90,7 +93,7 @@ const config = {
 
   ai: {
     // 'mock' runs fully offline and deterministically. 'openai' calls a hosted model.
-    provider: isTest ? (process.env.AI_PROVIDER || 'mock') : str('AI_PROVIDER', 'mock'),
+    provider: isTest ? 'mock' : str('AI_PROVIDER', 'mock'),
     model: str('AI_MODEL', 'gpt-4o-mini'),
     apiKey: str('OPENAI_API_KEY', null),
     baseUrl: str('OPENAI_BASE_URL', 'https://api.openai.com/v1'),
@@ -157,6 +160,7 @@ const config = {
     // 'json' is the local-development adapter. 'postgres' is the production target.
     driver: str('DB_DRIVER', 'json'),
     url: str('DATABASE_URL', null),
+    ssl: bool('DB_SSL', isProduction),
     schemaFile: path.join(ROOT, 'db', 'schema.sql'),
     poolMax: int('DB_POOL_MAX', 10),
     idleTimeoutMs: int('DB_IDLE_TIMEOUT_MS', 30000),
@@ -187,7 +191,7 @@ const config = {
     // Data minimisation: these are ceilings, not targets. Empty string = keep.
     retention: {
       messagesDays: int('RETENTION_MESSAGES_DAYS', 30),
-      sessionsDays: int('RETENTION_SESSAGES_DAYS', 30),
+      sessionsDays: int('RETENTION_SESSIONS_DAYS', int('RETENTION_SESSAGES_DAYS', 30)),
       moodDays: int('RETENTION_MOOD_DAYS', 365),
       journalDays: int('RETENTION_JOURNAL_DAYS', 0), // 0 = until user deletes
       safetyEventsDays: int('RETENTION_SAFETY_DAYS', 365)
@@ -215,6 +219,13 @@ function validateConfig() {
   const problems = [];
   if (config.ai.provider === 'openai' && !config.ai.apiKey) {
     problems.push('AI_PROVIDER=openai requires OPENAI_API_KEY to be set.');
+  }
+  if (
+    config.isProduction &&
+    config.ai.provider === 'openai' &&
+    !String(config.ai.baseUrl || '').startsWith('https://')
+  ) {
+    problems.push('OPENAI_BASE_URL must use https:// in production.');
   }
   if (config.db.driver === 'postgres' && !config.db.url) {
     problems.push('DB_DRIVER=postgres requires DATABASE_URL to be set.');

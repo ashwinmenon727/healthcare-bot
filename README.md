@@ -173,7 +173,7 @@ Read these before trusting the system with anything that matters.
 
 ## Dependencies
 
-`express` and `bcryptjs` at runtime; `nodemon` for development. `pg` is optional
+`express` and `bcryptjs` at runtime; Node's built-in `--watch` for development. `pg` is optional
 and only needed for `DB_DRIVER=postgres`. No ML frameworks — everything runs in
 plain JavaScript.
 

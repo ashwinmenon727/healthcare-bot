@@ -67,7 +67,7 @@ function migrateLegacyUsers(legacyFile) {
 
 function persist(file, doc) {
   const tmp = `${file}.${process.pid}.tmp`;
-  const handle = fs.openSync(tmp, 'w');
+  const handle = fs.openSync(tmp, 'w', 0o600);
   try {
     fs.writeFileSync(handle, JSON.stringify(doc, null, 2), 'utf8');
     // Durability matters more than speed for a file holding this category of data.
@@ -95,7 +95,7 @@ function createJsonStore({ file, legacyFile, onCreate } = {}) {
   if (!file) throw new Error('createJsonStore requires a file path');
 
   const dir = path.dirname(file);
-  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true });
+  if (!fs.existsSync(dir)) fs.mkdirSync(dir, { recursive: true, mode: 0o700 });
 
   let doc;
   let created = false;
