@@ -125,7 +125,7 @@ function createAnalysisRouter({ limiters }) {
     });
   });
 
-  router.get('/metrics', (req, res) => {
+  router.get('/metrics', limiters.sensitive, (req, res) => {
     if (!config.metrics.enabled || (config.isProduction && !config.metrics.token)) {
       return res.status(404).json({ error: 'Not found', code: 'not_found' });
     }
