@@ -156,10 +156,16 @@ function createChatRouter({ repository, limiters }) {
       }
 
       const sentiment = analyzeSentiment(check.value.message);
+      // A crisis disclosure shown back to the user as "neutral" reads as if it
+      // was not heard, so elevated-risk turns never report a neutral label.
+      const elevated = turn.risk.level !== 'low';
+      const emotion = elevated && (!turn.analysis.primaryEmotion || turn.analysis.primaryEmotion === 'neutral')
+        ? 'distress'
+        : turn.analysis.primaryEmotion;
       res.json({
         reply: turn.reply,
-        sentiment: sentiment.label,
-        emotion: turn.analysis.primaryEmotion,
+        sentiment: elevated ? 'negative' : sentiment.label,
+        emotion,
         distressLevel: turn.analysis.distressLevel,
         // `crisis` carries the region directory on a crisis turn and null
         // otherwise, which is the shape the frontend already reads.

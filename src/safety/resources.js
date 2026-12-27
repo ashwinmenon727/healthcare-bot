@@ -323,9 +323,14 @@ function regionExists(region) {
  *   match.
  */
 function emergencyContact(region, { allowDefault = true } = {}) {
-  const code = normaliseRegion(region) || (allowDefault ? config.defaultRegion : null);
+  // A supplied region we have no number for gets null, never the default
+  // country's number: "call 911" is wrong advice for a user in Japan.
+  const raw = region ? String(region).trim().toUpperCase() : null;
+  const code = raw
+    ? normaliseRegion(raw) || (EMERGENCY_NUMBERS[raw] ? raw : null)
+    : (allowDefault ? config.defaultRegion : null);
   if (!code) return null;
-  const entry = EMERGENCY_NUMBERS[code] || EMERGENCY_NUMBERS[config.defaultRegion];
+  const entry = EMERGENCY_NUMBERS[code];
   return entry ? entry.display : null;
 }
 
@@ -362,7 +367,7 @@ function getResources({ region, level = null, score, limit } = {}) {
     regionLabel: entry ? entry.label : 'International',
     shown,
     all,
-    emergency: emergencyContact(effective),
+    emergency: emergencyContact(region),
     // Signals to the UI that the numbers have not yet been human-verified.
     verified: shown.every((r) => r.verificationStatus === 'verified')
   };

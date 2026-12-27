@@ -45,8 +45,93 @@ const EMOTION_EMOJIS = {
   anxiety: '😰',
   anger: '😠',
   hopelessness: '🖤',
+  distress: '😣',
   neutral: '😐'
 };
+
+// ═══════════ REGION & CRISIS RESOURCES ═══════════
+const TIMEZONE_REGIONS = {
+  'Asia/Kolkata': 'IN',
+  'Asia/Calcutta': 'IN',
+  'Europe/London': 'GB',
+  'Europe/Dublin': 'IE',
+  'Australia/Sydney': 'AU',
+  'Australia/Melbourne': 'AU',
+  'Australia/Brisbane': 'AU',
+  'Australia/Perth': 'AU',
+  'Pacific/Auckland': 'NZ',
+  'Asia/Singapore': 'SG'
+};
+
+function detectRegion() {
+  try {
+    const tz = Intl.DateTimeFormat().resolvedOptions().timeZone;
+    if (TIMEZONE_REGIONS[tz]) return TIMEZONE_REGIONS[tz];
+  } catch (err) { }
+  const languages = navigator.languages && navigator.languages.length ? navigator.languages : [navigator.language];
+  for (const lang of languages) {
+    const match = /^[a-z]{2,3}-([a-z]{2})$/i.exec(lang || '');
+    if (match) return match[1].toUpperCase();
+  }
+  return null;
+}
+
+const userRegion = detectRegion();
+
+function resourceHref(resource) {
+  if (resource.url) return resource.url;
+  const number = /\d[\d-]*\d|\d/.exec(resource.contact || '');
+  if (!number) return null;
+  const digits = number[0].replace(/-/g, '');
+  return (resource.kind === 'text_line' ? 'sms:' : 'tel:') + digits;
+}
+
+function renderSosResources(data) {
+  const container = document.getElementById('sosResources');
+  if (!container || !data || !Array.isArray(data.resources)) return;
+  container.textContent = '';
+  data.resources.forEach(function(resource) {
+    const row = document.createElement('div');
+    row.className = 'sos-resource';
+    const icon = document.createElement('span');
+    icon.className = 'res-icon';
+    icon.textContent = resource.kind === 'emergency' ? '📞' : resource.kind === 'directory' ? '🌍' : '💬';
+    const body = document.createElement('div');
+    const name = document.createElement('strong');
+    name.textContent = resource.name;
+    const line = document.createElement('p');
+    const href = resourceHref(resource);
+    const contact = document.createElement(href ? 'a' : 'span');
+    contact.textContent = resource.contact;
+    if (href) {
+      contact.href = href;
+      contact.className = 'sos-link';
+      if (resource.url) {
+        contact.target = '_blank';
+        contact.rel = 'noopener noreferrer';
+      }
+    }
+    line.appendChild(contact);
+    if (resource.detail) line.appendChild(document.createTextNode(' — ' + resource.detail));
+    body.appendChild(name);
+    body.appendChild(line);
+    row.appendChild(icon);
+    row.appendChild(body);
+    container.appendChild(row);
+  });
+  const disclaimer = document.getElementById('emergencyDisclaimer');
+  if (disclaimer && data.emergency) {
+    disclaimer.textContent = 'call ' + data.emergency + ' (or your local emergency number)';
+  }
+}
+
+function loadCrisisResources() {
+  const query = userRegion ? '?region=' + encodeURIComponent(userRegion) : '';
+  fetch('/api/resources' + query)
+    .then(function(res) { return res.ok ? res.json() : null; })
+    .then(renderSosResources)
+    .catch(function() { });
+}
 
 const MOOD_EMOJIS = ['😞', '😟', '😕', '😐', '🙂', '😊', '😄', '🤩'];
 
@@ -102,6 +187,9 @@ function showApp(isGuest = false) {
   isGuestMode = Boolean(isGuest);
   authView.classList.add('hidden');
   appView.classList.remove('hidden');
+  document.getElementById('deleteAccountBtn').classList.toggle('hidden', isGuestMode);
+  document.getElementById('logoutLabel').textContent = isGuestMode ? 'Sign In' : 'Sign Out';
+  document.getElementById('logoutBtn').title = isGuestMode ? 'Sign in or create an account' : 'Sign out';
   if (isGuestMode) {
     currentUser = null;
     document.getElementById('dashboardUserName').textContent = ' (Guest)';
@@ -125,7 +213,7 @@ function showView(view) {
     chatView.classList.remove('hidden');
     document.querySelectorAll('[data-nav]').forEach(b => b.classList.remove('active'));
     document.getElementById('navChat').classList.add('active');
-    if (messagesArea.children.length <= 1) initWelcome();
+    if (messagesArea.children.length === 0) initWelcome();
     toggleQuickPrompts();
     messageInput.focus();
   }
@@ -421,7 +509,8 @@ function addMessage(content, role, meta = {}) {
     messageDiv.appendChild(metaDiv);
   }
 
-  if (role === 'bot' && meta.crisis && meta.crisis.level && (meta.crisis.level === 'high' || meta.crisis.level === 'severe')) {
+  const crisisLevel = meta.risk && meta.risk.level;
+  if (role === 'bot' && meta.crisis && (crisisLevel === 'high' || crisisLevel === 'severe')) {
     const banner = document.createElement('div');
     banner.className = 'crisis-banner';
 
@@ -429,9 +518,10 @@ function addMessage(content, role, meta = {}) {
     title.textContent = ' Crisis resources';
 
     const list = document.createElement('ul');
-    (meta.crisis.resources || []).forEach(r => {
+    (meta.crisis.shown || meta.crisis.resources || []).forEach(r => {
       const li = document.createElement('li');
-      li.innerHTML = '<strong>' + escapeHtml(r.name || '') + '</strong>: ' + escapeHtml(r.detail || '');
+      li.innerHTML = '<strong>' + escapeHtml(r.name || '') + '</strong>: ' + escapeHtml(r.contact || '') +
+        (r.detail ? ' — ' + escapeHtml(r.detail) : '');
       list.appendChild(li);
     });
 
@@ -545,7 +635,7 @@ async function sendMessage() {
     const response = await fetch('/api/chat', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json' },
-      body: JSON.stringify({ message: text, sessionId })
+      body: JSON.stringify(userRegion ? { message: text, sessionId, region: userRegion } : { message: text, sessionId })
     });
 
     if (!response.ok) throw new Error('Server error');
@@ -994,9 +1084,28 @@ document.addEventListener('click', function(e) {
   }
 });
 
+// ═══════════ MOBILE MENU ═══════════
+const sidebar = document.querySelector('.sidebar');
+const sidebarToggle = document.getElementById('sidebarToggle');
+
+function setSidebarOpen(open) {
+  sidebar.classList.toggle('open', open);
+  sidebarToggle.setAttribute('aria-expanded', String(open));
+  sidebarToggle.textContent = open ? '✕ Close' : '☰ Menu';
+}
+
+sidebarToggle.addEventListener('click', function() {
+  setSidebarOpen(!sidebar.classList.contains('open'));
+});
+
+document.getElementById('sidebarMenu').addEventListener('click', function(e) {
+  if (e.target.closest('button')) setSidebarOpen(false);
+});
+
 // ═══════════ INIT ═══════════
 
 function init() {
+  loadCrisisResources();
   localStorage.removeItem('mindora_token');
   fetch('/api/auth/me', {
     headers: authToken ? { 'Authorization': 'Bearer ' + authToken } : {}

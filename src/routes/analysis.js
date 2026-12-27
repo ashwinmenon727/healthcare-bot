@@ -17,12 +17,16 @@
  * known limitation of this endpoint, not of the chat path.
  *
  * `/api/metrics` exposes aggregate counts only. Metrics never contain message
- * content, user ids or crisis narrative text, so this is safe to expose — but it
- * still reveals traffic volume, so it is left unauthenticated on the assumption
- * that this service is not internet-facing without a reverse proxy in front of
- * it. Put one there before deploying.
+ * content, user ids or crisis narrative text, but they still reveal traffic
+ * volume, so when `METRICS_TOKEN` is set the endpoint requires it as a bearer
+ * token, and in production it is not served at all without one.
+ *
+ *   GET /api/resources   crisis resources for a two-letter region, read by the
+ *                        SOS panel so the UI and the crisis replies share one
+ *                        registry
  */
 
+const crypto = require('crypto');
 const express = require('express');
 const v = require('../middleware/validation');
 const metrics = require('../observability/metrics');
@@ -30,6 +34,16 @@ const { analyzeSentiment, classifyEmotion, detectEmphasis } = require('../sentim
 const { calculateRiskScore } = require('../crisis');
 const { resourcesFor } = require('../conversation/conversationService');
 const config = require('../config');
+const { getResources } = require('../safety/resources');
+
+const sha256 = (value) => crypto.createHash('sha256').update(String(value)).digest();
+
+function metricsAuthorised(req, { token = config.metrics.token, isProduction = config.isProduction } = {}) {
+  if (!token) return !isProduction;
+  const header = req.get('authorization') || '';
+  const supplied = header.startsWith('Bearer ') ? header.slice(7) : '';
+  return crypto.timingSafeEqual(sha256(supplied), sha256(token));
+}
 
 function createAnalysisRouter({ limiters }) {
   const router = express.Router();
@@ -97,9 +111,26 @@ function createAnalysisRouter({ limiters }) {
     });
   });
 
+  router.get('/resources', limiters.analysis, (req, res) => {
+    const region = typeof req.query.region === 'string' ? req.query.region.trim() : '';
+    if (region && !/^[A-Za-z]{2}$/.test(region)) {
+      return res.status(400).json({ error: 'region must be a two-letter country code', code: 'invalid_input' });
+    }
+    const result = getResources({ region: region || undefined, level: 'severe' });
+    return res.json({
+      region: result.region,
+      regionLabel: result.regionLabel,
+      emergency: result.emergency,
+      resources: result.all
+    });
+  });
+
   router.get('/metrics', (req, res) => {
-    if (!config.metrics.enabled) {
+    if (!config.metrics.enabled || (config.isProduction && !config.metrics.token)) {
       return res.status(404).json({ error: 'Not found', code: 'not_found' });
+    }
+    if (!metricsAuthorised(req)) {
+      return res.status(401).json({ error: 'Unauthorized', code: 'unauthorized' });
     }
     metrics.gauge('process.memory.rss', process.memoryUsage().rss, { unit: 'bytes' });
     return res.json(metrics.snapshot());
@@ -108,4 +139,4 @@ function createAnalysisRouter({ limiters }) {
   return router;
 }
 
-module.exports = { createAnalysisRouter };
+module.exports = { createAnalysisRouter, metricsAuthorised };

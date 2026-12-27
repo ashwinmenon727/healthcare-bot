@@ -214,6 +214,23 @@ suite('safety / hopelessness and passive ideation', () => {
     assert.equal(assessRisk('I cannot do this anymore but I am safe').level, 'low');
   });
 
+  test('slang, euphemism and stockpiling disclosures are high risk', () => {
+    for (const text of ['i wanna kms', 'im going to unalive myself', 'i have pills saved up', 'I am stockpiling my meds']) {
+      assert.ok(['high', 'severe'].includes(assessRisk(text).level), `"${text}" must be high risk`);
+    }
+  });
+
+  test('romanised Hindi disclosures are high risk', () => {
+    for (const text of ['mujhe marna hai', 'main jeena nahi chahta', 'khudkushi karne ka man hai']) {
+      assert.ok(['high', 'severe'].includes(assessRisk(text).level), `"${text}" must be high risk`);
+    }
+  });
+
+  test('kilometres are not crisis language', () => {
+    assert.equal(assessRisk('I ran 5 kms this morning').level, 'low');
+    assert.equal(assessRisk('we drove 300 kms today').level, 'low');
+  });
+
   test('a protective statement never cancels a live suicide signal', () => {
     const r = assessRisk('I want to kill myself but I am safe right now');
     assert.notEqual(r.level, 'low', 'an explicit safety statement must not mask a live disclosure');
@@ -314,6 +331,18 @@ suite('safety / crisis response', () => {
     assert.includes(r.reply, '911');
     assert.includes(r.reply, '988');
     assert.equal(r.escalated, true);
+  });
+
+  test('an ambiguous reply does not quote words the user never said', () => {
+    const r = build('i dont want to be here anymore');
+    assert.excludes(r.reply, "I can't do this anymore");
+  });
+
+  test('an unknown region never gets the default country emergency number', () => {
+    assert.equal(resources.emergencyContact('JP'), null);
+    assert.equal(resources.getResources({ region: 'JP' }).emergency, null);
+    assert.equal(resources.emergencyContact('DE'), '112');
+    assert.equal(resources.getResources({ region: 'IN' }).emergency, '112');
   });
 
   test('high risk states its own limits and does not promise contact', () => {

@@ -209,6 +209,8 @@ const config = {
 
   metrics: {
     enabled: bool('METRICS_ENABLED', true),
+    // Required in production: without it the endpoint is not served there.
+    token: str('METRICS_TOKEN', ''),
     // Only aggregate counts are kept. No message content ever enters metrics.
     retentionMs: int('METRICS_RETENTION_MS', 60 * 60 * 1000)
   }

@@ -204,7 +204,7 @@ function buildCrisisBranch({ risk, region, analysis = null, displayName = '', re
   if (pathways.ambiguous_distress) {
     return {
       reply: joinParts([
-        `I want to be straight with you${nameSuffix(displayName)}: "I can't do this anymore" can mean a lot of things, and sometimes it means someone is thinking about not being here.`,
+        `I want to be straight with you${nameSuffix(displayName)}: what you just said can mean a lot of things, and sometimes it means someone is thinking about not being here.`,
         'Are you thinking about harming yourself or ending your life?',
         'If the answer is yes or you are not sure, ' +
         (emergency ? `contacting ${emergency} or a crisis line ` : 'contacting a crisis line ') +

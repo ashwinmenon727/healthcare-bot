@@ -147,6 +147,24 @@ body {
   line-height: 1.2;
 }
 
+.sidebar-toggle {
+  display: none;
+  margin-left: auto;
+  padding: var(--space-2) var(--space-3);
+  background: var(--card-bg);
+  color: var(--text);
+  border: 1px solid var(--border);
+  border-radius: var(--radius-sm);
+  font: inherit;
+  font-size: 13px;
+  cursor: pointer;
+  white-space: nowrap;
+}
+
+.sidebar-menu {
+  display: contents;
+}
+
 .brand-text span {
   font-size: 11px;
   color: var(--text-light);
@@ -449,7 +467,7 @@ body {
 }
 
 .crisis-banner li::before {
-  content: "âš ï¸ ";
+  content: "\26A0\FE0F  ";
 }
 
 /* Quick prompts */
@@ -1406,7 +1424,11 @@ textarea:focus {
 /* â•â•â•â•â•â•â•â•â•â•â•â• RESPONSIVE â•â•â•â•â•â•â•â•â•â•â•â• */
 @media (max-width: 768px) {
   .app-container { flex-direction: column; }
-  .sidebar { width: 100%; min-width: 0; max-height: none; gap: var(--space-3); padding: var(--space-4); }
+  .sidebar { width: 100%; min-width: 0; max-height: none; gap: var(--space-3); padding: var(--space-3) var(--space-4); }
+  .sidebar-toggle { display: inline-flex; align-items: center; gap: 4px; }
+  .sidebar-menu { display: none; }
+  .sidebar.open .sidebar-menu { display: flex; flex-direction: column; gap: var(--space-3); }
+  .chat-view { height: calc(100dvh - 72px); }
   .brand { gap: 6px; }
   .brand-logo { font-size: 28px; }
   .brand-text h1 { font-size: 18px; }
