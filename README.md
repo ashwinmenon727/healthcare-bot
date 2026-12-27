@@ -16,7 +16,7 @@ npm start          # http://localhost:3000
 ```
 
 ```bash
-npm test           # 256 assertions across three suites
+npm test           # 270 assertions across three suites
 npm run test:api   # HTTP layer only (starts a real server on a random port)
 ```
 
@@ -207,7 +207,8 @@ Configuration is managed via environment variables (or a local `.env` file based
 | `CSRF_ENABLED` | Enable CSRF Origin/Referer verification | `true` |
 | `RATE_LIMIT_ENABLED` | Enable route rate limiters | `true` |
 | `ALLOWED_ORIGINS` | Comma-delimited CORS origin whitelist | `""` (Same-Origin) |
-| `DEFAULT_REGION` | Default crisis helpline region code | `US` |
+| `DEFAULT_REGION` | Crisis helpline region used when the browser does not report one | `US` |
+| `METRICS_TOKEN` | Bearer token for `/api/metrics` (required in `production`) | `""` |
 
 ---
 
@@ -231,7 +232,7 @@ MINDORA supports two AI generation engines:
 MINDORA includes a comprehensive automated test suite spanning unit, safety, conversation planning, and HTTP API integration tests:
 
 ```bash
-# Run all test suites (256 assertions)
+# Run all test suites (270 assertions)
 npm test
 
 # Run API integration suite alone

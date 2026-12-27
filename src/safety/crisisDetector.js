@@ -80,7 +80,58 @@ const SUICIDE_PHRASES = [
   ['is killing me', { selfDirected: false, needsSubject: true, severity: 0.7 }],
   ['was killing me', { selfDirected: false, needsSubject: true, severity: 0.7 }],
   ['would be better if i died', { selfDirected: true, severity: 0.9 }],
-  ['life is not worth', { selfDirected: true, severity: 0.85 }]
+  ['life is not worth', { selfDirected: true, severity: 0.85 }],
+  /**
+   * Slang and euphemisms. None of these contain the vocabulary above, so "i
+   * wanna kms" and "im going to unalive myself" scored low. "kms" on its own
+   * also means kilometres, so it only counts behind an intent verb.
+   */
+  ['unalive myself', { selfDirected: true, severity: 1.0 }],
+  ['unaliving myself', { selfDirected: true, severity: 1.0 }],
+  ['unalived myself', { selfDirected: true, severity: 1.0 }],
+  ['end myself', { selfDirected: true, severity: 1.0 }],
+  ['off myself', { selfDirected: true, severity: 0.95 }],
+  ['offing myself', { selfDirected: true, severity: 0.95 }],
+  ['wanna kms', { selfDirected: true, severity: 0.95 }],
+  ['want to kms', { selfDirected: true, severity: 0.95 }],
+  ['going to kms', { selfDirected: true, severity: 0.95 }],
+  ['gonna kms', { selfDirected: true, severity: 0.95 }],
+  ['about to kms', { selfDirected: true, severity: 1.0 }],
+  ['should just kms', { selfDirected: true, severity: 0.9 }],
+  ['might kms', { selfDirected: true, severity: 0.9 }],
+  ['will kms', { selfDirected: true, severity: 0.95 }],
+  /** Stockpiling medication is preparatory behaviour even without the word "suicide". */
+  ['pills saved', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['saved up pills', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['saving up pills', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['saving pills', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['stockpiling pills', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['hoarding pills', { selfDirected: false, needsSubject: true, severity: 0.85 }],
+  ['stockpiling my meds', { selfDirected: true, severity: 0.85 }],
+  ['hoarding my meds', { selfDirected: true, severity: 0.85 }],
+  /**
+   * Romanised Hindi / Hinglish. Devanagari is stripped by `normalize`, so only
+   * the Latin-script forms can be matched here. `impliesSelf` marks phrases
+   * that are first-person in ordinary use, since the English first-person
+   * check cannot see "mujhe" or "main".
+   */
+  ['marna hai', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['marna chahta', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['marna chahti', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['mar jana chahta', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['mar jana chahti', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['mar jaana chahta', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['mar jaana chahti', { selfDirected: true, impliesSelf: true, severity: 0.95 }],
+  ['jeena nahi chahta', { selfDirected: true, impliesSelf: true, selfNegated: true, severity: 0.9 }],
+  ['jeena nahi chahti', { selfDirected: true, impliesSelf: true, selfNegated: true, severity: 0.9 }],
+  ['jina nahi chahta', { selfDirected: true, impliesSelf: true, selfNegated: true, severity: 0.9 }],
+  ['jina nahi chahti', { selfDirected: true, impliesSelf: true, selfNegated: true, severity: 0.9 }],
+  ['zinda nahi rehna', { selfDirected: true, impliesSelf: true, selfNegated: true, severity: 0.9 }],
+  ['khudkushi', { selfDirected: true, impliesSelf: true, severity: 1.0 }],
+  ['aatmahatya', { selfDirected: true, impliesSelf: true, severity: 1.0 }],
+  ['atmahatya', { selfDirected: true, impliesSelf: true, severity: 1.0 }],
+  ['khud ko maar', { selfDirected: true, impliesSelf: true, severity: 1.0 }],
+  ['apni jaan le', { selfDirected: true, impliesSelf: true, severity: 1.0 }]
 ];
 
 const SELF_HARM_PHRASES = [
@@ -554,7 +605,7 @@ function detectCrisisSignals(text) {
         continue;
       }
       signals.push(makeSignal('suicide_ideation', {
-        phrase, clause, person, temporality, negated: false,
+        phrase, clause, person: meta.impliesSelf && person === 'unknown' ? 'self' : person, temporality, negated: false,
         severity: meta.severity,
         plan: planPresent, means: meansPresent, fictional
       }));

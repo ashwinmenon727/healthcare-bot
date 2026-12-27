@@ -7,6 +7,7 @@
   <meta name="theme-color" content="#1B2A4A" />
   <title>MINDORA - Understand your feelings. Take the next step.</title>
   <link rel="stylesheet" href="styles.css" />
+  <link rel="icon" type="image/svg+xml" href="favicon.svg" />
   <link rel="preconnect" href="https://fonts.googleapis.com" />
   <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
   <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;500;600;700&display=swap" rel="stylesheet" />
@@ -73,8 +74,10 @@
           <h1>MINDORA</h1>
           <span>Understand your feelings. Take the next step.</span>
         </div>
+        <button type="button" class="sidebar-toggle" id="sidebarToggle" aria-expanded="false" aria-controls="sidebarMenu">☰ Menu</button>
       </div>
 
+      <div class="sidebar-menu" id="sidebarMenu">
       <div class="sidebar-section">
         <h3>Navigation</h3>
         <button class="tool-btn active" id="navDashboard" data-nav="dashboard">
@@ -88,7 +91,7 @@
       <div class="sidebar-section">
         <h3>Quick Tools</h3>
         <button class="tool-btn" data-tool="breathing" title="Guided breathing exercise">
-          <span>🫁</span> Breathing
+          <span>🌬️</span> Breathing
         </button>
         <button class="tool-btn" data-tool="journaling" title="Journaling prompts">
           <span>📔</span> Journal
@@ -110,7 +113,7 @@
       <div class="sidebar-section">
         <h3>Account</h3>
         <button class="tool-btn" id="logoutBtn" title="Sign out">
-          <span>👋</span> Sign Out
+          <span>👋</span> <span id="logoutLabel">Sign Out</span>
         </button>
         <button class="tool-btn delete-account-btn" id="deleteAccountBtn" title="Delete account and all data">
           <span>🗑️</span> Delete Account
@@ -119,7 +122,8 @@
 
       <div class="disclaimer">
         ⚠️ MINDORA is an AI wellbeing companion — not a replacement for professional help.
-        In an emergency, call 911 (or your local emergency number).
+        In an emergency, <span id="emergencyDisclaimer">call your local emergency number</span>.
+      </div>
       </div>
     </aside>
 
@@ -223,7 +227,7 @@
 
         <!-- Quick actions bar -->
         <div class="quick-actions">
-          <button class="quick-btn" data-tool="breathing"><span>🫁</span> Breathing</button>
+          <button class="quick-btn" data-tool="breathing"><span>🌬️</span> Breathing</button>
           <button class="quick-btn" data-tool="journaling"><span>📔</span> Journal</button>
           <button class="quick-btn" data-tool="mood"><span>📊</span> Mood check</button>
           <button class="quick-btn" data-tool="grounding"><span>🌿</span> Grounding</button>
@@ -253,7 +257,7 @@
   <div class="modal-overlay" id="breathingModal" role="dialog" aria-modal="true" aria-labelledby="breathingTitle">
     <div class="modal">
       <button class="modal-close" data-close="breathingModal" aria-label="Close">×</button>
-      <h2 id="breathingTitle">🫁 Box Breathing</h2>
+      <h2 id="breathingTitle">🌬️ Box Breathing</h2>
       <p class="modal-subtitle">Follow the circle: In · Hold · Out · Hold</p>
       <div class="breathing-circle" id="breathingCircle">
         <span class="breathing-phase" id="breathingPhase">Breathe In</span>
@@ -314,32 +318,18 @@
       <button class="modal-close" data-close="sosModal" aria-label="Close">×</button>
       <h3 id="sosTitle">🆘 You're not alone</h3>
       <p class="modal-subtitle">If you're in immediate danger, call emergency services now.</p>
-      <div class="sos-resources">
+      <div class="sos-resources" id="sosResources">
         <div class="sos-resource">
           <span class="res-icon">📞</span>
           <div>
             <strong>Emergency services</strong>
-            <p><a href="tel:911" class="sos-link">911 (US)</a> · <a href="tel:999" class="sos-link">999 (UK)</a> · <a href="tel:112" class="sos-link">112 (EU)</a></p>
-          </div>
-        </div>
-        <div class="sos-resource">
-          <span class="res-icon">💬</span>
-          <div>
-            <strong>Crisis Text Line</strong>
-            <p><a href="sms:741741?body=HOME" class="sos-link">Text HOME to 741741</a> (24/7, free & confidential)</p>
-          </div>
-        </div>
-        <div class="sos-resource">
-          <span class="res-icon">🌐</span>
-          <div>
-            <strong>988 Suicide & Crisis Lifeline</strong>
-            <p><a href="tel:988" class="sos-link">Call or text 988</a> (US & Canada, 24/7, free & confidential)</p>
+            <p>Call your local emergency number.</p>
           </div>
         </div>
         <div class="sos-resource">
           <span class="res-icon">🌍</span>
           <div>
-            <strong>International Resources</strong>
+            <strong>International directory of crisis centres</strong>
             <p><a href="https://www.iasp.info/resources/Crisis_Centres/" target="_blank" rel="noopener noreferrer" class="sos-link">iasp.info/resources/Crisis_Centres/</a></p>
           </div>
         </div>

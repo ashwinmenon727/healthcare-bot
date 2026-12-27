@@ -607,6 +607,42 @@ async function main() {
       assert.above(res.body.counters['conversation.turns'].value, 0);
     });
 
+    test('metrics require the token when one is configured', () => {
+      const { metricsAuthorised } = require('../src/routes/analysis');
+      const req = (auth) => ({ get: () => auth });
+      const token = 'test-metrics-token';
+      assert.equal(metricsAuthorised(req(''), { token, isProduction: false }), false);
+      assert.equal(metricsAuthorised(req('Bearer wrong'), { token, isProduction: false }), false);
+      assert.equal(metricsAuthorised(req(`Bearer ${token}`), { token, isProduction: true }), true);
+      assert.equal(metricsAuthorised(req(''), { token: '', isProduction: true }), false);
+      assert.equal(metricsAuthorised(req(''), { token: '', isProduction: false }), true);
+    });
+
+    test('crisis resources are served for a region', async () => {
+      const res = await api.get('/api/resources?region=IN');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.emergency, '112');
+      assert.ok(res.body.resources.some((r) => r.id === 'in_telemanas'));
+    });
+
+    test('an unknown region gets the directory and no emergency number', async () => {
+      const res = await api.get('/api/resources?region=JP');
+      assert.equal(res.status, 200);
+      assert.equal(res.body.emergency, null);
+      assert.equal(res.body.resources[0].id, 'iasp_directory');
+    });
+
+    test('a malformed region is rejected', async () => {
+      assert.equal((await api.get('/api/resources?region=india')).status, 400);
+    });
+
+    test('a crisis turn is never labelled neutral', async () => {
+      const res = await api.post('/api/chat', { message: 'i wanna kms' });
+      assert.equal(res.status, 200);
+      assert.equal(res.body.emotion, 'distress');
+      assert.equal(res.body.sentiment, 'negative');
+    });
+
     test('analyze returns the legacy shape the demo tooling reads', async () => {
       const res = await api.post('/api/analyze', { text: 'I am so anxious about my exam' });
       assert.equal(res.status, 200);
